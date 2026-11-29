@@ -424,7 +424,7 @@ set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.24';
+const APP_VER='1.25';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -1233,6 +1233,7 @@ function delRoutePt(i){ rdraft.name=$('rn').value; rdraft.pts.splice(i,1); showR
 function saveRouteEntry(){ rdraft.name=$('rn').value.trim()||rdraft.name; if(rdraft.pts.length<2){ toast('Tuyến cần ít nhất 2 điểm'); return; }
   const r={id:uid(),name:rdraft.name,pts:rdraft.pts}; routes.push(r); store.save('routes',routes); rdraft=null; toast('Đã lưu tuyến'); fitPts(r.id,'r'); }
 function showRoutes(){ let h=`<div class="grid"><button class="b p" onclick="startMode('route')">👆 Đánh dấu trên hải đồ</button><button class="b p" onclick="routeEntry()">⌨ Nhập toạ độ từng điểm</button></div>`;
+  h+=`<div class="grid"><button class="b" onclick="routeGpxIn()">⬇ Nhập tuyến từ tệp GPX</button><button class="b" onclick="routeGpxOut()">⬆ Xuất tuyến ra tệp GPX</button></div>`;
   h+=`<label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px">Tốc độ trung bình tàu <input type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${+set.planKn||6}" style="width:80px" onchange="const v=parseFloat(this.value);if(v>0){set.planKn=v;saveSet();showRoutes();}"> kn</label><p class="note" style="margin-top:0">Dùng để tính thời gian${set.own.fuelLph>0?' & nhiên liệu ('+set.own.fuelLph+' L/h)':''} khi lập tuyến và khi tàu đứng yên.</p>`;
   h+=routes.length?routes.map(r=>{ const hrs=pathNm(r.pts)/(+set.planKn||6); return `<div class="row"><input type="checkbox" style="width:22px;height:22px" ${r.show!==false?'checked':''} onchange="togRoute('${r.id}',this.checked)"><div class="g" onclick="fitPts('${r.id}','r')"><b>${esc(r.name)}</b><small>${r.pts.length} điểm · ${fmtNm(pathNm(r.pts))} · ≈ ${fmtDurL(hrs)} ở ${+set.planKn||6} kn${fmtFuel(hrs)}</small></div><button class="b" onclick="navRoute('${r.id}')">Chạy</button><button class="b" onclick="navRoute('${r.id}',1)">Ngược</button><button class="b r" onclick="delRoute('${r.id}')">Xoá</button></div>`; }).join(''):'<p class="note">Chưa có tuyến nào.</p>';
   openPanel('Tuyến đường',h); }
@@ -1997,22 +1998,55 @@ function showBoatDims(){ const O=set.own, hx=Math.max(0,O.len/2), hy=Math.max(0,
   updHullSvg(); }
 
 /* ================= GPX ================= */
-function buildGpx(){ const x=s=>esc(s); let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="HaiDoVN" xmlns="http://www.topografix.com/GPX/1/1">\n';
-  for(const w of wpts) o+=`<wpt lat="${w.lat}" lon="${w.lon}"><name>${x(w.name)}</name></wpt>\n`;
-  for(const r of routes) o+=`<rte><name>${x(r.name)}</name>`+r.pts.map(p=>`<rtept lat="${p.lat}" lon="${p.lon}"/>`).join('')+'</rte>\n';
-  for(const t of tracks) o+=`<trk><name>${x(t.name)}</name><trkseg>`+t.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[2]?'<time>'+new Date(p[2]).toISOString()+'</time>':''}</trkpt>`).join('')+'</trkseg></trk>\n';
+function buildGpx(only){ const x=s=>esc(s); let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="HaiDoVN" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  if(!only) for(const w of wpts) o+=`<wpt lat="${w.lat}" lon="${w.lon}"><name>${x(w.name)}</name></wpt>\n`;
+  for(const r of (only&&only.r||routes)) o+=`<rte><name>${x(r.name)}</name>\n`+r.pts.map((p,i)=>`  <rtept lat="${(+p.lat).toFixed(7)}" lon="${(+p.lon).toFixed(7)}"><name>${x(p.name||('WP'+String(i+1).padStart(2,'0')))}</name></rtept>\n`).join('')+'</rte>\n';
+  if(!only) for(const t of tracks) o+=`<trk><name>${x(t.name)}</name><trkseg>`+t.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[2]?'<time>'+new Date(p[2]).toISOString()+'</time>':''}</trkpt>`).join('')+'</trkseg></trk>\n';
   return o+'</gpx>\n'; }
 function parseGpx(text){ const d=new DOMParser().parseFromString(text,'application/xml'); if(d.getElementsByTagName('parsererror').length) throw new Error('xml');
   const nm=(e,def)=>{ for(const c of e.children) if(c.localName==='name') return c.textContent.trim()||def; return def; };
   const ll=e=>({lat:parseFloat(e.getAttribute('lat')),lon:parseFloat(e.getAttribute('lon'))}); const ok=p=>isFinite(p.lat)&&isFinite(p.lon);
   const out={w:[],r:[],t:[]}; const by=n=>[...d.getElementsByTagNameNS('*',n)];
   by('wpt').forEach((e,i)=>{ const p=ll(e); if(ok(p)) out.w.push({id:uid(),name:nm(e,'Điểm '+(i+1)),lat:p.lat,lon:p.lon}); });
-  by('rte').forEach((e,i)=>{ const pts=[...e.getElementsByTagNameNS('*','rtept')].map(ll).filter(ok); if(pts.length>1) out.r.push({id:uid(),name:nm(e,'Tuyến '+(i+1)),pts}); });
+  by('rte').forEach((e,i)=>{ const pts=[...e.getElementsByTagNameNS('*','rtept')].map(q=>{ const p=ll(q), n=nm(q,''); if(n) p.name=n; return p; }).filter(ok); if(pts.length>1) out.r.push({id:uid(),name:nm(e,'Tuyến '+(i+1)),pts}); });
   by('trk').forEach((e,i)=>{ const pts=[...e.getElementsByTagNameNS('*','trkpt')].map(q=>{ const p=ll(q); const tm=q.getElementsByTagNameNS('*','time')[0]; return [p.lat,p.lon,tm?Date.parse(tm.textContent)||0:0]; }).filter(p=>isFinite(p[0])&&isFinite(p[1])); if(pts.length>1) out.t.push({id:uid(),name:nm(e,'Vết '+(i+1)),pts}); });
   return out; }
-window.onGpxImported=function(text){ try{ const g=parseGpx(text); wpts.push(...g.w); routes.push(...g.r); tracks.push(...g.t);
+let gpxMode=null;
+window.onGpxImported=function(text){ if(gpxMode==='route'){ gpxMode=null; return routeGpxGot(text); } try{ const g=parseGpx(text); wpts.push(...g.w); routes.push(...g.r); tracks.push(...g.t);
     store.save('wpts',wpts); store.save('routes',routes); store.save('tracks',tracks); redraw(); toast(`Đã nhập ${g.w.length} điểm, ${g.r.length} tuyến, ${g.t.length} vết`);
   }catch(e){ toast('Tệp GPX không đọc được'); } };
+/* ---- Nhập / xuất GPX trong mục Tuyến đường ---- */
+function routeGpxIn(){ if(!NA||!NA.importGpx) return toast('Chỉ dùng được trong app'); gpxMode='route'; NA.importGpx(); setTimeout(()=>{ if(gpxMode==='route') gpxMode=null; },120000); }
+function simplifyPts(pts,tolNm){ if(pts.length<3) return pts.slice(); const keep=new Uint8Array(pts.length); keep[0]=keep[pts.length-1]=1; const st=[[0,pts.length-1]];
+  while(st.length){ const [a,b]=st.pop(); let mx=0, mi=-1; for(let i=a+1;i<b;i++){ const d=Math.abs(xteNm(pts[a],pts[b],pts[i])); if(d>mx){ mx=d; mi=i; } } if(mi>0&&mx>tolNm){ keep[mi]=1; st.push([a,mi],[mi,b]); } }
+  return pts.filter((p,i)=>keep[i]); }
+let gpxGot=null;
+function routeGpxGot(text){ let g; try{ g=parseGpx(text); }catch(e){ return toast('Tệp GPX không đọc được'); }
+  if(!g.r.length&&!g.t.length&&g.w.length<2) return toast('Tệp GPX không có tuyến nào');
+  gpxGot=g; modalCb=routeGpxAdd; const row=(id,on,txt)=>`<label class="sw"><input type="checkbox" id="${id}" ${on?'checked':''}>${txt}</label>`;
+  $('modal').innerHTML=`<div class="box"><p><b>Tệp GPX có:</b> ${g.r.length} tuyến, ${g.t.length} vết, ${g.w.length} điểm.</p>
+    ${g.r.length?row('gi_r',1,'Nhập '+g.r.length+' tuyến: '+esc(g.r.slice(0,4).map(r=>r.name).join(', '))+(g.r.length>4?'…':'')):''}
+    ${g.t.length?row('gi_t',!g.r.length,'Chuyển '+g.t.length+' vết thành tuyến (rút gọn điểm)'):''}
+    ${g.w.length>1?row('gi_w',!g.r.length&&!g.t.length,'Nối '+g.w.length+' điểm thành 1 tuyến theo thứ tự trong tệp'):''}
+    <p class="note">Tuyến đang có trong app được giữ nguyên.</p>
+    <div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b p" onclick="okModal()">⬇ Nhập</button></div></div>`;
+  $('modal').style.display='flex'; }
+function routeGpxAdd(){ const g=gpxGot, add=[], ck=id=>$(id)&&$(id).checked; if(!g) return;
+  if(ck('gi_r')) add.push(...g.r);
+  if(ck('gi_t')) for(const t of g.t){ let pts=simplifyPts(t.pts.map(p=>({lat:p[0],lon:p[1]})),0.02); for(let tol=0.05;pts.length>200;tol*=2) pts=simplifyPts(pts,tol); if(pts.length>1) add.push({id:uid(),name:t.name,pts}); }
+  if(ck('gi_w')) add.push({id:uid(),name:'Tuyến từ '+g.w.length+' điểm',pts:g.w.map(w=>({lat:w.lat,lon:w.lon,name:w.name}))});
+  if(!add.length) return toast('Chưa chọn mục nào');
+  routes.push(...add); store.save('routes',routes); redraw(); toast('Đã nhập '+add.length+' tuyến'); showRoutes(); }
+function routeGpxOut(){ if(!routes.length) return toast('Chưa có tuyến nào để xuất'); modalCb=routeGpxSave;
+  $('modal').innerHTML=`<div class="box"><p><b>Chọn tuyến muốn xuất ra tệp GPX</b></p>
+    <div style="max-height:40vh;overflow:auto;margin:6px 0">${routes.map((r,i)=>`<label class="sw"><input type="checkbox" class="gxo" value="${i}" checked>${esc(r.name)} <small style="color:#9fc4dc">(${r.pts.length} điểm · ${fmtNm(pathNm(r.pts))})</small></label>`).join('')}</div>
+    <p class="note">Tệp .gpx dùng được trong OpenCPN, Navionics, máy định vị GPS và app Hải đồ VN trên máy khác.</p>
+    <div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b p" onclick="okModal()">⬆ Xuất</button></div></div>`;
+  $('modal').style.display='flex'; }
+function routeGpxSave(){ const sel=[...document.querySelectorAll('.gxo')].filter(c=>c.checked).map(c=>routes[+c.value]).filter(Boolean);
+  if(!sel.length) return toast('Chưa chọn tuyến nào'); if(!NA||!NA.exportGpx) return toast('Chỉ dùng được trong app');
+  const safe=n=>String(n).replace(/[\\/:*?"<>|]+/g,'_').trim().slice(0,60)||'tuyen';
+  NA.exportGpx((sel.length===1?safe(sel[0].name):'tuyen-'+new Date().toISOString().slice(0,10))+'.gpx', buildGpx({r:sel})); }
 function exportGpx(){ const n='haido-'+new Date().toISOString().slice(0,10)+'.gpx'; if(NA) NA.exportGpx(n,buildGpx()); else toast('Chỉ dùng được trong app Android'); }
 
 /* ================= Menu & Cài đặt ================= */
