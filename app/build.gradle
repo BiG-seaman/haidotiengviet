@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'vn.haido.mo'
-    compileSdk 37
+    compileSdk 34
 
     defaultConfig {
         applicationId 'vn.haido.mo'
