@@ -424,7 +424,7 @@ set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.26';
+const APP_VER='1.27';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -2135,11 +2135,26 @@ async function licPost(path,body){ const r=await fetch(LIC_URL+path,{method:'POS
 let licSyncT=0;
 async function licSync(manual){ if(!licSt.id||!LIC_URL.startsWith('http')) return; licSyncT=Date.now();
   try{ const had=licSt.ok, j=await licPost('/trial',{id:licSt.id,plat:PC?'windows':'android',ver:APP_VER});
-    if(j.error){ if(manual) lockMsg(j.error); return; }
-    const was=licSt.type; await licApply(j.code,null,j.ended); await licEval(); updShow(j.upd);
+    if(j.revoked){ delete lic.code; lic.revoked=j.error||'Bản quyền đã được chuyển sang máy khác.'; store.save('lic',lic); await licEval(); lockMsg(lic.revoked); return 'revoked'; }   // bản quyền đã chuyển sang máy khác
+    if(j.error){ if(manual) lockMsg(j.error); return 'error'; }
+    if(lic.revoked){ delete lic.revoked; store.save('lic',lic); }
+    const was=licSt.type; await licApply(j.code,null,j.ended); await licEval(); updShow(j.upd); lic.syncT=Date.now(); store.save('lic',lic);
     if(!had&&licSt.ok&&j.type==='trial'&&!was) toast('Bắt đầu dùng thử 7 ngày – còn '+fmtLeft(licSt.exp-licNow()));
     if(manual&&!licSt.ok) lockMsg(j.type==='trial'?'Máy này đã hết thời gian dùng thử. Vui lòng nhập mã bản quyền.':'');
-  }catch(e){ if(manual) lockMsg('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); } }
+    return 'ok';
+  }catch(e){ if(manual) lockMsg('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); return 'net'; } }
+/* 🔄 Kiểm tra bản quyền: hỏi máy chủ theo ID máy; ID còn hạn thì tự đồng bộ bản quyền về máy và mở khoá */
+let licChecking=false;
+async function licCheck(btn){ if(licChecking) return; licChecking=true; const old=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent='⏳ Đang kiểm tra…'; }
+  const say=m=>{ lockMsg(m); const e=$('licmsg2'); if(e) e.textContent=m; toast(m); };
+  say('Đang kiểm tra bản quyền của ID '+fmtId(licSt.id)+' trên máy chủ…');
+  const r=navigator.onLine===false?'net':await licSync(true);
+  licChecking=false; if(btn){ btn.disabled=false; btn.textContent=old; }
+  if(r==='revoked') return say(lic.revoked);
+  if(r==='net'||r==='error'||!r) return say('Không kết nối được máy chủ bản quyền. Kiểm tra mạng rồi thử lại.');
+  if(licSt.ok&&licSt.type==='paid') return say('✅ Máy có bản quyền đến '+fmtDate(licSt.exp)+' (còn '+fmtLeft(licSt.exp-licNow())+') – đã đồng bộ về máy.');
+  if(licSt.ok) return say('Máy chủ chưa có bản quyền cho ID '+fmtId(licSt.id)+'. Đang dùng thử – còn '+fmtLeft(licSt.exp-licNow())+'.');
+  say('Máy chủ chưa có bản quyền cho ID '+fmtId(licSt.id)+'. Gửi ID này cho Mr Công 0586 568 569 để mua hoặc cấp lại mã.'); }
 async function licEnter(input){ const c=cleanCode(input); const say=m=>{ lockMsg(m); const e=$('licmsg2'); if(e) e.textContent=m; };
   if(!c) return say('Hãy nhập mã.');
   if(c.length===12&&c.startsWith('HD')){ say('Đang kích hoạt…');
@@ -2160,10 +2175,12 @@ function contactBtns(){ return `<div class="grid" style="margin-top:10px"><butto
 function copyId(){ const t='ID máy Hải đồ VN: '+fmtId(licSt.id); try{ navigator.clipboard.writeText(t).then(()=>toast('Đã chép ID máy'),()=>toast(t)); }catch(e){ toast(t); } }
 function showLock(){ const L=$('lock'); if(L.style.display==='flex'&&$('lcode')) return;
   closePanel(); hidePopup&&hidePopup();
-  const why=licSt.type==='trial'?'Đã hết thời gian dùng thử 7 ngày.':licSt.type==='paid'?'Bản quyền đã hết hạn ngày '+fmtDate(licSt.exp)+'.':'Phần mềm chưa được kích hoạt.';
+  const why=lic.revoked?lic.revoked:licSt.type==='trial'?'Đã hết thời gian dùng thử 7 ngày.':licSt.type==='paid'?'Bản quyền đã hết hạn ngày '+fmtDate(licSt.exp)+'.':'Phần mềm chưa được kích hoạt.';
   L.innerHTML=`<div class="card"><h2>🔑 Hải đồ VN – cần mã bản quyền</h2><p>${why} Hải đồ tạm khoá cho tới khi nhập mã.</p>
     <p style="margin:10px 0 2px">ID máy của bạn (gửi cho Mr Công để mua mã):</p><div class="id">${fmtId(licSt.id)}</div><div id="payqrLock"></div>
     <div class="grid"><button class="b" onclick="copyId()">📋 Chép ID máy</button>${licSt.type?'':'<button class="b" onclick="licSync(true)">↻ Dùng thử 7 ngày</button>'}</div>
+    <div class="grid"><button class="b p" onclick="licCheck(this)">🔄 Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>
+    <p class="note" style="margin:4px 0 0">Đã mua bản quyền mà cài lại app hoặc đổi máy? Bấm nút trên – ID máy còn hạn sẽ tự lấy lại bản quyền.</p>
     <p style="margin:14px 0 6px">Nhập mã kích hoạt:</p><input id="lcode" placeholder="HD-XXXX-XXXX-XX" autocomplete="off" autocapitalize="characters" spellcheck="false" onkeydown="if(event.key==='Enter')licEnter(this.value)">
     <div class="msg" id="lmsg">${licSt.type?'':'Lần đầu sử dụng cần có mạng để nhận 7 ngày dùng thử.'}</div>
     <div class="grid"><button class="b p" onclick="licEnter($('lcode').value)">✔ Kích hoạt</button></div>${contactBtns()}
@@ -2176,10 +2193,10 @@ function showLicense(){ const left=licSt.exp-licNow();
    <p style="margin-bottom:6px">${licSt.type==='paid'?'Gia hạn – nhập mã mới (thời gian được cộng nối tiếp):':'Nhập mã kích hoạt:'}</p>
    <input id="lcode2" placeholder="HD-XXXX-XXXX-XX" style="width:100%;box-sizing:border-box;text-transform:uppercase;font-size:17px;padding:12px;border-radius:10px;border:1px solid #2f5672;background:#0a1a27;color:#fff" autocomplete="off" onkeydown="if(event.key==='Enter')licEnter(this.value)">
    <div id="licmsg2" style="color:#ffd54a;min-height:20px;margin:6px 0"></div>
-   <div class="grid"><button class="b p" onclick="licEnter($('lcode2').value)">✔ Kích hoạt</button><button class="b" onclick="licSync(true).then(()=>showLicense())">↻ Đồng bộ</button></div>${contactBtns()}</div>`,showSettings); payMount($('payqrLic')); }
+   <div class="grid"><button class="b p" onclick="licEnter($('lcode2').value)">✔ Kích hoạt</button></div><div class="grid"><button class="b" onclick="licCheck(this).then(()=>{ const m=$('licmsg2')&&$('licmsg2').textContent; showLicense(); if(m&&$('licmsg2')) $('licmsg2').textContent=m; })">🔄 Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>${contactBtns()}</div>`,showSettings); payMount($('payqrLic')); }
 async function licInit(){ try{ licSt.id=await machineId(); }catch(e){ licSt.id='A00000000000'; }
   await licEval();
-  if(!licSt.ok||Date.now()-(lic.syncT||0)>30*60000) licSync(false).then(()=>{ lic.syncT=Date.now(); store.save('lic',lic); });
+  licSync(false);   // mỗi lần mở app: ID còn hạn trên máy chủ tự đồng bộ bản quyền về
   licWarn(); }
 let licWarnT=0;
 function licWarn(){ if(!licSt.ok) return; const left=licSt.exp-licNow();
@@ -2188,7 +2205,7 @@ function licWarn(){ if(!licSt.ok) return; const left=licSt.exp-licNow();
 setInterval(()=>{ if(!licSt.ready) return; if(licSt.ok&&licSt.exp<=licNow()) licEval(); else licWarn();
   if(Date.now()>(lic.seen||0)){ lic.seen=Date.now(); if(Date.now()-(lic.savedT||0)>600000){ lic.savedT=Date.now(); store.save('lic',lic); } }
   if(Date.now()-licSyncT>3600000) licSync(false); },30000);
-window.addEventListener('online',()=>{ if(!licSt.ok) licSync(false); });
+window.addEventListener('online',()=>{ licSync(false); });
 licInit();
 
 /* ================= Thông báo có phiên bản mới =================
