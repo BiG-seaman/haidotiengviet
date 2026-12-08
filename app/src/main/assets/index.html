@@ -424,7 +424,7 @@ set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.25';
+const APP_VER='1.26';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -895,7 +895,9 @@ function ask(title,def,cb,type,allowEmpty){ modalCb=cb; modalAllowEmpty=!!allowE
 function confirmBox(msg,cb){ modalCb=cb; modalAllowEmpty=false; $('modal').innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b r" onclick="okModal()">Đồng ý</button></div></div>`; $('modal').style.display='flex'; }
 function okModal(){ const i=$('mi'); const v=i?i.value.trim():true; const cb=modalCb, ae=modalAllowEmpty; closeModal(); if(cb&&(ae||v!=='')) cb(v); }
 function closeModal(){ $('modal').style.display='none'; modalCb=null; modalAllowEmpty=false; }
-let panelBackFn=null;
+let panelBackFn=null, lastErrT=0;
+window.addEventListener('error',e=>{ const now=Date.now(); if(now-lastErrT<4000||!e.message) return; lastErrT=now;
+  try{ toast('⚠ Lỗi: '+e.message+(e.lineno?' (dòng '+e.lineno+')':'')); }catch(_){} });
 function openPanel(title,html,backFn){ hidePopup(); $('panel').dataset.t=title; panelBackFn=typeof backFn==='function'?backFn:null;
   $('panel').innerHTML=`<header>${panelBackFn?'<button class="b x" style="padding:4px 10px 4px 2px;margin-right:4px" onclick="panelBackFn&&panelBackFn()">←</button>':''}<span>${title}</span><button class="b x" onclick="closePanel()">✕</button></header><div class="body">${html}</div>`;
   $('panel').style.display='flex'; }
@@ -2057,12 +2059,13 @@ function showMenu(){ const nAlm=set.alm.on!==false?Object.keys(alm).length:0, li
   <button class="b" onclick="showWeather()">🌬 Thời tiết biển</button><button class="b" onclick="showLayers()">▤ Hải đồ</button>
   <button class="b" onclick="showAisList()">🚢 Tàu AIS (${ais.size})</button><button class="b p" onclick="showSettings()">⚙ Cài đặt${nAlm||licSoon?' (!)':''}</button></div>
   <p class="note">Nhấn giữ trên hải đồ để đánh dấu điểm, đi tới, đo hoặc xem dự báo tại chỗ đó. Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức và thiết bị hàng hải.</p>`); }
-function showSettings(){ const isHead=set.mapOrient==='head', nAlm=set.alm.on!==false?Object.keys(alm).length:0;
-  const licSoon=licSt.ok&&licSt.exp-licNow()<7*86400000;
-  const licSub=licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'Chưa kích hoạt';
-  const boatSub=(set.own.len>0&&set.own.beam>0?set.own.len.toFixed(0)+'×'+set.own.beam.toFixed(0)+'m · ':'')+(+set.planKn||6)+' kn'+(set.own.fuelLph>0?' · '+set.own.fuelLph+' L/h':'');
-  const almSub=set.alm.on===false?'Đang tạm tắt toàn bộ':(nAlm?`Đang có ${nAlm} cảnh báo`:'GPS · Neo · XTD · CPA/TCPA · Điểm');
-  const gpxSub=`${wpts.length} điểm · ${routes.length} tuyến · ${tracks.length} vết`;
+function showSettings(){ const sf=(f,d)=>{ try{ const v=f(); return v==null?d:v; }catch(e){ console.error('showSettings',e); return d; } };
+  const isHead=set.mapOrient==='head', nAlm=sf(()=>set.alm&&set.alm.on!==false?Object.keys(alm).length:0,0);
+  const licSoon=sf(()=>!!(licSt.ok&&licSt.exp-licNow()<7*86400000),false);
+  const licSub=sf(()=>licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'Chưa kích hoạt','');
+  const boatSub=sf(()=>{ const o=set.own||{}, L=+o.len, B=+o.beam, F=+o.fuelLph; return (L>0&&B>0?L.toFixed(0)+'×'+B.toFixed(0)+'m · ':'')+(+set.planKn||6)+' kn'+(F>0?' · '+F+' L/h':''); },'');
+  const almSub=sf(()=>set.alm&&set.alm.on===false?'Đang tạm tắt toàn bộ':(nAlm?`Đang có ${nAlm} cảnh báo`:'GPS · Neo · XTD · CPA/TCPA · Điểm'),'');
+  const gpxSub=sf(()=>`${(wpts||[]).length} điểm · ${(routes||[]).length} tuyến · ${(tracks||[]).length} vết`,'');
   openPanel('⚙ Cài đặt',`
   <h3 style="margin-top:4px">🧭 Hướng bản đồ</h3>
   <div class="seg">
@@ -2076,7 +2079,7 @@ function showSettings(){ const isHead=set.mapOrient==='head', nAlm=set.alm.on!==
   </div>
   <h3 style="margin-top:14px">Quản lý &amp; Thiết bị</h3>
   <div class="set-row" onclick="showBoatSettings()"><div class="ic">🚤</div><div class="g"><b>Cài đặt tàu</b><small>${esc(boatSub)}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showAis()"><div class="ic">📡</div><div class="g"><b>Cảm biến &amp; Kết nối</b><small>${esc(aisStatus)} · ${ais.size} tàu AIS</small></div><span class="ch">›</span></div>
+  <div class="set-row" onclick="showAis()"><div class="ic">📡</div><div class="g"><b>Cảm biến &amp; Kết nối</b><small>${esc(String(aisStatus||''))} · ${ais.size} tàu AIS</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showAlarms()"><div class="ic">⚠</div><div class="g"><b>Báo động &amp; Cảnh báo${nAlm?`<span class="badge">${nAlm}</span>`:''}</b><small>${esc(almSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showGpx()"><div class="ic">⇅</div><div class="g"><b>Nhập / Xuất GPX</b><small>${esc(gpxSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showLicense()"><div class="ic">🔑</div><div class="g"><b>Bản quyền${licSoon?'<span class="badge">!</span>':''}</b><small>${esc(licSub)}</small></div><span class="ch">›</span></div>

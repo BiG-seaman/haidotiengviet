@@ -102,7 +102,30 @@ public class MainActivity extends Activity implements LocationListener {
         installDefaultChart();
 
         web = new WebView(this);
-        setContentView(web);
+        // Android 15+ (targetSdk 35) ép hiển thị tràn viền: chừa chỗ cho thanh trạng thái / thanh điều hướng / tai thỏ
+        final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF15263A);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        try {
+            getWindow().setStatusBarColor(0xFF15263A);
+            getWindow().setNavigationBarColor(0xFF15263A);
+        } catch (Exception ignored) {}
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            int l, t, r, btm;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout()
+                        | android.view.WindowInsets.Type.ime());
+                l = i.left; t = i.top; r = i.right; btm = i.bottom;
+            } else {
+                l = ins.getSystemWindowInsetLeft(); t = ins.getSystemWindowInsetTop();
+                r = ins.getSystemWindowInsetRight(); btm = ins.getSystemWindowInsetBottom();
+            }
+            v.setPadding(l, t, r, btm);
+            return ins;
+        });
+        root.requestApplyInsets();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
