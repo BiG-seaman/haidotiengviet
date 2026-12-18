@@ -63,6 +63,7 @@ body.night .tr-btn.on,body.night .tr-pill.on{background:#6b3a16;border-color:#c8
 .seg button.on{background:#0a84d6;border-color:#5ec2ff;color:#fff;box-shadow:0 2px 8px rgba(10,132,214,.35)}
 .seg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:4px 0 10px}
 .seg4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:4px 0 10px}
+.seg4.seg5{grid-template-columns:repeat(5,1fr)}.seg4.seg5 button{font-size:12px;padding:10px 2px}
 .seg3 button,.seg4 button{border:1.5px solid #2c5874;border-radius:9px;background:#0b2233;color:#cfe3ef;padding:10px 4px;font-size:13px;font-weight:600;cursor:pointer}
 .seg3 button.on,.seg4 button.on{background:#0a84d6;border-color:#5ec2ff;color:#fff;box-shadow:0 2px 8px rgba(10,132,214,.35)}
 .card-grp{background:#133248;border:1px solid #234963;border-radius:12px;margin:6px 0 12px;overflow:hidden}
@@ -174,7 +175,7 @@ table.w td:first-child,table.w th:first-child{text-align:left}
     <div class="pos"><span class="l" id="srctag"></span><span class="ll" id="pos">Chưa có GPS</span></div>
   </div>
   <div id="shiprow">
-    <div id="bhdg" style="display:none"><span class="l">MŨI</span><span class="v" id="hdg">--</span><span class="l">°</span></div>
+    <div id="bhdg" style="display:none"><span class="l">MŨI</span><span class="v" id="hdg">--</span><span class="l">°</span><span class="l" id="hdgsrc" style="color:#ffd54f;margin-left:3px"></span></div>
     <div id="brot" style="display:none"><span class="l">ROT</span><span class="v" id="rot">--</span><span class="l">°/ph</span></div>
     <div id="bdep" style="display:none"><span class="l">SÂU</span><span class="v" id="dep">--</span><span class="l">m</span></div>
   </div>
@@ -206,14 +207,16 @@ table.w td:first-child,table.w th:first-child{text-align:left}
     </g>
     <circle cx="100" cy="100" r="60" fill="#17222b" stroke="#eef5fa" stroke-width="2.2"/>
     <g id="cr-cog-ptr" style="display:none"><polygon points="100,35 95.5,43 104.5,43" fill="#38bdf8" stroke="#082f49" stroke-width="1"/></g>
+    <path id="cr-rot-arc" d="" fill="none" stroke-width="5.5" stroke-linecap="round" style="display:none"/>
     <g id="cr-hdg-ptr"><polygon points="100,28 92,45 108,45" fill="#f0b6b2" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/></g>
     <line x1="42" y1="100" x2="158" y2="100" stroke="#7dd3fc" stroke-width="2.4"/>
     <polygon points="39,100 46,96.5 46,103.5" fill="#7dd3fc"/>
     <polygon points="161,100 154,96.5 154,103.5" fill="#7dd3fc"/>
-    <text id="cr-hlbl" x="100" y="65" text-anchor="middle" fill="#b8d4e6" font-size="11.5" font-weight="700" letter-spacing="0.8" font-family="system-ui,Roboto,sans-serif">HDG</text>
-    <text id="cr-hval" x="100" y="90" text-anchor="middle" fill="#ffffff" font-size="25" font-weight="800" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums">---.-°</text>
-    <text x="100" y="128" text-anchor="middle" fill="#ffffff" font-weight="800" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums"><tspan id="cr-sog" font-size="24">--.-</tspan><tspan font-size="12.5" font-weight="600" fill="#cfe3ef"> kn</tspan></text>
-    <text x="100" y="145" text-anchor="middle" fill="#b8d4e6" font-size="11.5" font-weight="700" letter-spacing="0.8" font-family="system-ui,Roboto,sans-serif">SOG</text>
+    <text id="cr-hlbl" x="100" y="63" text-anchor="middle" fill="#b8d4e6" font-size="11.5" font-weight="700" letter-spacing="0.8" font-family="system-ui,Roboto,sans-serif">HDG</text>
+    <text id="cr-hval" x="100" y="88" text-anchor="middle" fill="#ffffff" font-size="25" font-weight="800" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums">---.-°</text>
+    <text id="cr-rot" x="100" y="116" text-anchor="middle" fill="#cfe3ef" font-size="11.5" font-weight="800" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums;display:none"></text>
+    <text x="100" y="138" text-anchor="middle" fill="#ffffff" font-weight="800" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums"><tspan id="cr-sog" font-size="22">--.-</tspan><tspan font-size="12.5" font-weight="600" fill="#cfe3ef"> kn</tspan></text>
+    <text x="100" y="152" text-anchor="middle" fill="#b8d4e6" font-size="10.5" font-weight="700" letter-spacing="0.8" font-family="system-ui,Roboto,sans-serif">SOG</text>
   </svg>
   <span class="cmode" id="cr-mode">BẮC THỰC</span>
 </div>
@@ -422,9 +425,9 @@ let set = Object.assign({osm:true, sea:true, charts:{}, night:false, fmt:'dms', 
                          view:{lat:16.0,lon:108.6,zoom:6}}, store.load('settings')||{});
 set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:0,ringNm:0.5,len:0,beam:0,antX:0,antY:0,bridgeH:0,fuelLph:0}, set.own||{});
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
-set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
+set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.27';
+const APP_VER='1.28';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -525,7 +528,17 @@ function updCompass(){
     if(showCog) cptr.setAttribute('transform','rotate('+(fix.cog-mapRotDeg).toFixed(2)+' 100 100)');
   }
   const hl=$('cr-hlbl'), hv=$('cr-hval'), sg=$('cr-sog'), md=$('cr-mode'), bo=$('borient');
-  if(hl) hl.textContent=vh.lbl;
+  if(hl) hl.textContent=vh.lbl+(vh.lbl==='HDG'&&vh.ok&&ship.hdgKind==='phone'?' · MÁY':'');
+  const ra=$('cr-rot-arc'), rt=$('cr-rot'), rotOk=set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)&&ship.rot!=null&&isFinite(ship.rot);
+  if(rt){ rt.style.display=rotOk?'':'none';
+    if(rotOk){ const rv=ship.rot; rt.textContent='ROT '+(rv>=0.3?'▸ +':(rv<=-0.3?'◂ ':''))+rv.toFixed(Math.abs(rv)<10?1:0)+'°';
+      rt.setAttribute('fill',rv>=0.3?'#7ee787':(rv<=-0.3?'#ff8a80':'#cfe3ef')); } }
+  if(ra){ const rv=rotOk?ship.rot:0, span=Math.max(-150,Math.min(150,rv*2));
+    if(!rotOk||Math.abs(span)<1.2){ ra.style.display='none'; }
+    else { const a0=(compHdgDeg-mapRotDeg)*Math.PI/180, a1=a0+span*Math.PI/180, r=66;
+      const P=a=>(100+r*Math.sin(a)).toFixed(2)+' '+(100-r*Math.cos(a)).toFixed(2);
+      ra.setAttribute('d','M '+P(a0)+' A '+r+' '+r+' 0 0 '+(span>0?1:0)+' '+P(a1));
+      ra.setAttribute('stroke',span>0?'#3fb950':'#f85149'); ra.style.display=''; } }
   if(hv) hv.textContent=vh.ok?fmtDeg1(vh.deg):'---.-°';
   if(sg) sg.textContent=fix&&fix.sog!=null?fix.sog.toFixed(1):'--.-';
   const isHead=set.mapOrient==='head';
@@ -967,6 +980,7 @@ window.onGps=function(lat,lon,spd,brg,acc,t){
 function applyFix(){ const src=curSrc(), f=src==='ship'?shipFix:(src==='ais'?aisOwnFix:phoneFix);
   if(!f){ fix=null; updTop(); syncCompassAndRot(); redraw(); return; }
   hadFix=true;
+  if(src!=='phone'&&sensOn&&NA&&NA.sensorLoc&&Date.now()-sensLocT>600000){ sensLocT=Date.now(); try{ NA.sensorLoc(f.lat,f.lon); }catch(e){} }
   if(set.sens.rotSrc==='calc'&&!fresh(ship.hdgT,5000)&&f.sog>1.0&&f.cog!=null) calcRot(f.cog);
   fix={lat:f.lat,lon:f.lon,sog:f.sog,cog:f.cog,acc:f.acc,t:f.t,src,
        hdg:(set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000))?ship.hdg:null,
@@ -983,7 +997,7 @@ function updTop(){ const show=(id,on)=>{ $(id).style.display=on?'':'none'; };
     $('srctag').innerHTML=(fix.src==='ship'?'GPS<br>NMEA':(fix.src==='ais'?'GPS<br>AIS':'GPS<br>MÁY'))+(stale?'<br>⚠ MẤT':sv?'<br>'+sv.n+' VT':''); $('srctag').style.color=stale?'#ff8a80':''; }
   const h=set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000), r=set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000), d=fresh(ship.depthT,10000);
   const sr=$('shiprow'); if(sr) sr.style.display=(h||r||d)?'flex':'none';
-  show('bhdg',h); if(h) $('hdg').textContent=fmt3(ship.hdg);
+  show('bhdg',h); if(h){ $('hdg').textContent=fmt3(ship.hdg); const hl=$('hdgsrc'); if(hl) hl.textContent=ship.hdgKind==='phone'?'MÁY':''; }
   show('brot',r); if(r){ const re=$('rot'), rv=ship.rot, ar=rv>=0.2?'▸ ':(rv<=-0.2?'◂ ':'');
     re.textContent=ar+(rv>0?'+':'')+rv.toFixed(Math.abs(rv)<10?1:0);
     re.className='v'+(rv>=0.2?' stbd':(rv<=-0.2?' port':'')); }
@@ -1010,13 +1024,31 @@ function shipPos(lat,lon,sog,cog,kind){ const now=Date.now();
   if(curSrc()==='ship'&&now-ship.applyT>=300){ ship.applyT=now; applyFix(); } }
 function setHdg(h,kind){ if(!isFinite(h)) return;
   const hs=set.sens.hdgSrc||'auto';
-  if(hs==='off'||(hs==='ais'&&kind!=='vdo')||(hs==='nmea'&&kind!=='nmea')) return;
+  if(hs==='off'||(hs==='ais'&&kind!=='vdo')||(hs==='nmea'&&kind!=='nmea')||(hs==='phone'&&kind!=='phone')) return;
+  // cảm biến điện thoại chỉ là nguồn dự phòng: nhường cho la bàn tàu (NMEA) / AIS Pilot khi còn dữ liệu
+  if(kind==='phone'&&hs!=='phone'&&(set.sens.phone===false||(ship.hdgKind&&ship.hdgKind!=='phone'&&fresh(ship.hdgT,3000)))) return;
   h=((h%360)+360)%360;
   // làm mượt mũi tàu (la bàn hay rung); quay nhanh > 25° thì theo ngay
   const d=ship.hdg==null||!fresh(ship.hdgT,5000)?999:Math.abs(((h-ship.hdg+540)%360)-180);
   ship.hdg=d>25?h:circMix(ship.hdg,h,0.45); ship.hdgT=Date.now(); ship.hdgKind=kind; nmeaCount.hdg++;
   if(set.sens.rotSrc==='calc') calcRot(ship.hdg);
   if(fix){ fix.hdg=ship.hdg; if(set.sens.rotSrc==='calc'&&fresh(ship.rotT,10000)) fix.rot=ship.rot; redraw(); } syncCompassAndRot(); }
+/* ================= Cảm biến điện thoại: la bàn + con quay → HDG, ROT (dự phòng khi không có AIS Pilot / la bàn tàu) ================= */
+let phoneSens={h:null,raw:null,rot:null,acc:-1,mode:'flat',decl:0,gyro:false,accDeg:-1,t:0}, sensOn=false, sensLocT=0;
+function sensWanted(){ const S0=set.sens; return S0.phone!==false||S0.hdgSrc==='phone'||S0.rotSrc==='phone'; }
+function sensApply(){ if(!NA||typeof NA.sensorStart!=='function') return; const w=sensWanted();
+  if(w&&!sensOn){ try{ NA.sensorStart(); sensOn=true; }catch(e){} } else if(!w&&sensOn){ try{ NA.sensorStop(); }catch(e){} sensOn=false; } }
+function sensInfo(){ try{ return JSON.parse(NA&&NA.sensorInfo?NA.sensorInfo():'{}')||{}; }catch(e){ return {}; } }
+let phoneUiT=0;
+window.onPhoneSensor=function(h,rot,acc,mode,decl,gyro,accDeg){ const now=Date.now();
+  const ofs=+set.sens.hdgOfs||0;
+  phoneSens={raw:h,h:h==null?null:(((h+ofs)%360)+360)%360,rot,acc,mode,decl,gyro,accDeg,t:now};
+  if(phoneSens.h!=null) setHdg(phoneSens.h,'phone');
+  const rs=set.sens.rotSrc||'nmea';
+  if(rot!=null&&(rs==='phone'||(rs==='nmea'&&set.sens.phone!==false&&!((ship.rotKind==='nmea'||ship.rotKind==='vdo')&&fresh(ship.rotT,3000))))){
+    ship.rot=Math.abs(rot)<0.3?0:rot; ship.rotT=now; ship.rotKind='phone'; if(fix) fix.rot=ship.rot; }
+  if(now-phoneUiT>=500){ phoneUiT=now; updTop(); updCompass(); const c=$('calLive'); if(c) c.innerHTML=calLive(); } };
+function hdgKindTxt(k){ return k==='phone'?'MÁY':(k==='vdo'?'AIS':(k==='nmea'?'NMEA':'')); }
 function nmeaLL(v,h){ if(!v) return null; const p=v.indexOf('.'), dl=(p<0?v.length:p)-2; if(dl<1) return null;
   const d=parseInt(v.slice(0,dl),10), m=parseFloat(v.slice(dl)); if(!isFinite(d)||!isFinite(m)||m>=60) return null;
   const x=d+m/60; return (h==='S'||h==='W')?-x:x; }
@@ -1061,7 +1093,7 @@ function devStatus(){ const age=t=>t?Math.round((Date.now()-t)/1000)+' giây tr�
   const srcName=fix?(fix.src==='ship'?'GPS NMEA':(fix.src==='ais'?'GPS AIS':'GPS máy')):'chưa có';
   return `Kết nối: <b>${esc(aisStatus)}</b><br>GPS NMEA: <b>${shipFix?(fresh(shipFix.t,6000)?'đang nhận':'mất tín hiệu'):'chưa nhận'}</b> (${age(shipFix&&shipFix.t)})`+
     (aisOwnFix?` · AIS tàu mình: <b>${fresh(aisOwnFix.t,8000)?'đang nhận':'mất'}</b>`:'')+
-    `<br>Mũi tàu HDG: <b>${set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000)?fmt3(ship.hdg)+'°':'--'}</b> · ROT: <b>${set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)?ship.rot.toFixed(1)+'°/phút'+(ship.rotKind==='calc'?' (tự tính)':''):'--'}</b>`+
+    `<br>Mũi tàu HDG: <b>${set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000)?fmt3(ship.hdg)+'°':'--'}</b> · ROT: <b>${set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)?ship.rot.toFixed(1)+'°/phút'+(ship.rotKind==='calc'?' (tự tính)':(ship.rotKind==='phone'?' (con quay máy)':'')):'--'}</b>`+(ship.hdgKind==='phone'&&fresh(ship.hdgT,10000)?' · HDG từ <b>la bàn máy</b>':'')+
     (fresh(ship.depthT,10000)?` · Độ sâu: <b>${ship.depth.toFixed(1)} m</b>`:'')+
     `<br>Đang dùng vị trí: <b>${srcName}</b> · Tàu AIS: <b>${ais.size}</b>`+
     (()=>{ const a=satInfo('ship'), b=satInfo('phone'); return (a?`<br>Vệ tinh GPS tàu: <b>${a.n}</b>${a.hdop!=null?' · HDOP <b>'+a.hdop.toFixed(1)+'</b>':''}`:'')+(b?`<br>Vệ tinh GPS máy: <b>${b.n}</b> đang dùng / ${b.seen} thấy được`:''); })(); }
@@ -1759,7 +1791,9 @@ function setSens(k,v){
   if(k==='hdgSrc'&&v==='off'){ ship.hdg=null; ship.hdgT=0; }
   if(k==='rotSrc'&&v==='off'){ ship.rot=null; ship.rotT=0; rotCalc.ang=null; rotCalc.val=null; }
   if(k==='rotSrc'&&v==='calc'){ rotCalc.ang=null; rotCalc.val=null; }
-  applyFix(); showAis();
+  if((k==='hdgSrc'||k==='phone')&&ship.hdgKind==='phone'){ ship.hdgT=0; }
+  if((k==='rotSrc'||k==='phone')&&ship.rotKind==='phone'){ ship.rotT=0; }
+  sensApply(); applyFix(); showAis();
 }
 function cycSens(k,arr){ const i=arr.indexOf(set.sens[k]||'ALL'); setSens(k,arr[(i+1)%arr.length]); }
 function cycAisLbl(){ const arr=['name','mmsi','off'], i=arr.indexOf(set.aisLabel||'name'); set.aisLabel=arr[(i+1)%arr.length]; saveSet(); redraw(); showAis(); }
@@ -1774,17 +1808,23 @@ function showAis(){ const S0=set.sens, A=set.aiso;
     <button class="${set.posSrc==='ship'?'on':''}" onclick="set.posSrc='ship';saveSet();applyFix();showAis()">NMEA</button>
   </div>
   <div class="cl">Dữ liệu mũi tàu (Heading)</div>
-  <div class="seg4">
+  <div class="seg4 seg5">
     <button class="${S0.hdgSrc==='off'?'on':''}" onclick="setSens('hdgSrc','off')">Tắt</button>
     <button class="${S0.hdgSrc==='ais'?'on':''}" onclick="setSens('hdgSrc','ais')">AIS</button>
     <button class="${S0.hdgSrc==='nmea'?'on':''}" onclick="setSens('hdgSrc','nmea')">NMEA</button>
+    <button class="${S0.hdgSrc==='phone'?'on':''}" onclick="setSens('hdgSrc','phone')">La bàn máy</button>
     <button class="${(S0.hdgSrc||'auto')==='auto'?'on':''}" onclick="setSens('hdgSrc','auto')">Tự động</button>
   </div>
   <div class="cl">Tốc độ quay trở (ROT)</div>
-  <div class="seg3">
+  <div class="seg4">
     <button class="${S0.rotSrc==='off'?'on':''}" onclick="setSens('rotSrc','off')">Tắt</button>
     <button class="${(S0.rotSrc||'nmea')==='nmea'?'on':''}" onclick="setSens('rotSrc','nmea')">NMEA</button>
+    <button class="${S0.rotSrc==='phone'?'on':''}" onclick="setSens('rotSrc','phone')">Con quay máy</button>
     <button class="${S0.rotSrc==='calc'?'on':''}" onclick="setSens('rotSrc','calc')">Tự tính</button>
+  </div>
+  <div class="card-grp">
+    <div class="cg-row"><div class="lbl">Dùng la bàn &amp; con quay của máy khi không có AIS Pilot / la bàn tàu<small>Tự chuyển về dữ liệu tàu khi có lại</small></div>${tgHtml(S0.phone!==false,'setSens(\'phone\',this.checked)')}</div>
+    <div class="cg-row tap" onclick="showCompassCal(showAis)"><div class="lbl">🧭 Hiệu chỉnh la bàn máy<small>Độ lệch hiện tại ${(+S0.hdgOfs||0)>0?'+':''}${(+S0.hdgOfs||0).toFixed(1)}°</small></div><span class="ch">›</span></div>
   </div>
   <h3>🔌 Kết nối AIS &amp; NMEA</h3>
   <div class="card-grp" style="padding:0 10px">${connRows()}</div>
@@ -2051,6 +2091,63 @@ function routeGpxSave(){ const sel=[...document.querySelectorAll('.gxo')].filter
   NA.exportGpx((sel.length===1?safe(sel[0].name):'tuyen-'+new Date().toISOString().slice(0,10))+'.gpx', buildGpx({r:sel})); }
 function exportGpx(){ const n='haido-'+new Date().toISOString().slice(0,10)+'.gpx'; if(NA) NA.exportGpx(n,buildGpx()); else toast('Chỉ dùng được trong app Android'); }
 
+/* ================= Hiệu chỉnh la bàn máy ================= */
+const ACC_TXT=['Không tin cậy – cần hiệu chỉnh','Thấp – nên hiệu chỉnh','Trung bình','Cao'];
+function calSub(){ const ps=phoneSens, live=fresh(ps.t,3000); const o=+set.sens.hdgOfs||0;
+  if(!live) return set.sens.phone===false&&set.sens.hdgSrc!=='phone'?'Đang tắt la bàn máy':'Độ lệch '+(o>0?'+':'')+o.toFixed(1)+'°';
+  return 'Độ chính xác: '+(ACC_TXT[ps.acc]||'chưa rõ').split(' –')[0]+' · lệch '+(o>0?'+':'')+o.toFixed(1)+'°'; }
+function calLive(){ const ps=phoneSens, live=fresh(ps.t,3000), o=+set.sens.hdgOfs||0;
+  if(!NA||typeof NA.sensorStart!=='function') return '<b>Chỉ có trên bản Android.</b>';
+  const inf=sensInfo();
+  if(inf.hdg===false) return '<b style="color:#ff8a80">Máy này không có cảm biến la bàn.</b>';
+  if(!live) return 'Đang chờ dữ liệu cảm biến…';
+  const col=ps.acc>=3?'#7ee787':(ps.acc===2?'#ffd54f':'#ff8a80');
+  const mag=ps.raw==null?null:((ps.raw-ps.decl)%360+360)%360;
+  return `<div style="display:grid;grid-template-columns:1fr auto;gap:3px 10px">
+   <span>Hướng mũi tàu (đã hiệu chỉnh)</span><b style="font-size:18px">${ps.h!=null?fmtDeg1(ps.h):'--'}</b>
+   <span>Hướng từ (la bàn thô)</span><b>${mag!=null?fmtDeg1(mag):'--'}</b>
+   <span>Độ lệch từ tại chỗ (tự tính)</span><b>${ps.decl>0?'+':''}${(+ps.decl).toFixed(1)}°</b>
+   <span>Độ lệch lắp đặt</span><b>${o>0?'+':''}${o.toFixed(1)}°</b>
+   <span>ROT (con quay)</span><b>${ps.rot!=null?(ps.rot>0?'+':'')+ps.rot.toFixed(1)+'°/phút':(ps.gyro?'--':'máy không có con quay')}</b>
+   <span>Cách đặt máy</span><b>${ps.mode==='up'?'Dựng đứng (theo camera sau)':'Nằm ngang (theo cạnh trên)'}</b>
+   <span>Độ chính xác</span><b style="color:${col}">${esc(ACC_TXT[ps.acc]||'Chưa rõ')}${ps.accDeg>0?' (±'+Math.round(ps.accDeg)+'°)':''}</b>
+  </div>${fix&&fix.cog!=null&&fix.sog>=2?`<div class="note" style="margin-top:6px">Hướng đi COG hiện tại ${fmtDeg1(fix.cog)} · chênh với mũi tàu ${(()=>{const d=((fix.cog-(ps.h||0)+540)%360)-180;return (d>0?'+':'')+d.toFixed(1);})()}°</div>`:''}`; }
+function setOfs(v){ v=+v; if(!isFinite(v)) return; v=((v+540)%360)-180; set.sens.hdgOfs=Math.round(v*10)/10; saveSet();
+  if(ship.hdgKind==='phone') ship.hdgT=0; const c=$('calOfs'); if(c) c.textContent=(set.sens.hdgOfs>0?'+':'')+set.sens.hdgOfs.toFixed(1)+'°'; const l=$('calLive'); if(l) l.innerHTML=calLive(); }
+function calFromCog(){ const ps=phoneSens;
+  if(!fresh(ps.t,3000)||ps.raw==null){ toast('Chưa có dữ liệu la bàn máy'); return; }
+  if(!fix||fix.cog==null||!(fix.sog>=3)){ toast('Cần tàu chạy thẳng, tốc độ từ 3 kn trở lên'); return; }
+  const d=((fix.cog-ps.raw+540)%360)-180;
+  confirmBox(`Đặt độ lệch lắp đặt = ${(d>0?'+':'')+d.toFixed(1)}° để mũi tàu khớp hướng đi COG ${fmtDeg1(fix.cog)}? Chỉ làm khi tàu chạy thẳng, ít dòng chảy và gió ngang.`,()=>{ setOfs(d); toast('Đã hiệu chỉnh theo hướng đi COG'); }); }
+function calKnown(){ const ps=phoneSens;
+  if(!fresh(ps.t,3000)||ps.raw==null){ toast('Chưa có dữ liệu la bàn máy'); return; }
+  ask('Hướng mũi tàu thật lúc này (độ, 0–359.9) – lấy theo la bàn tàu / hướng cầu cảng / tim luồng:',ps.h!=null?ps.h.toFixed(1):'',v=>{ const k=parseFloat(String(v).replace(',','.'));
+    if(!isFinite(k)||k<0||k>=360){ toast('Số độ không hợp lệ'); return; }
+    setOfs(((k-ps.raw+540)%360)-180); toast('Đã hiệu chỉnh: mũi tàu = '+fmtDeg1(k)); },'number'); }
+let calTimer=null;
+function showCompassCal(back){ sensApply(); const o=+set.sens.hdgOfs||0;
+  openPanel('🧭 Hiệu chỉnh la bàn',`
+  <div class="card-grp" style="padding:10px 12px"><div id="calLive">${calLive()}</div></div>
+  <h3>1. Hiệu chỉnh cảm biến từ (vẽ số 8)</h3>
+  <p class="note" style="margin-top:0">Khi độ chính xác <b>Thấp</b> hoặc <b>Không tin cậy</b>: cầm máy, xoay cổ tay vẽ hình số 8 (∞) trong không khí 5–6 lần, lật máy theo cả 3 chiều. Tránh xa loa, nam châm, động cơ, khung thép, ốp lưng có nam châm. Độ chính xác lên <b style="color:#7ee787">Cao</b> là xong.</p>
+  <h3>2. Lắp máy cố định</h3>
+  <p class="note" style="margin-top:0">Đặt máy cố định trên tàu: <b>nằm ngang</b> thì cạnh trên màn hình chĩa về mũi tàu; <b>dựng đứng</b> (gắn kính/táp-lô) thì camera sau chĩa về mũi tàu. Ứng dụng tự nhận cách đặt.</p>
+  <h3>3. Bù độ lệch lắp đặt</h3>
+  <div style="display:flex;align-items:center;gap:6px;margin:6px 0 10px">
+    <button class="b" style="flex:1" onclick="setOfs((+set.sens.hdgOfs||0)-5)">−5°</button>
+    <button class="b" style="flex:1" onclick="setOfs((+set.sens.hdgOfs||0)-1)">−1°</button>
+    <b id="calOfs" style="min-width:70px;text-align:center;font-size:18px">${(o>0?'+':'')+o.toFixed(1)}°</b>
+    <button class="b" style="flex:1" onclick="setOfs((+set.sens.hdgOfs||0)+1)">+1°</button>
+    <button class="b" style="flex:1" onclick="setOfs((+set.sens.hdgOfs||0)+5)">+5°</button>
+  </div>
+  <div class="grid">
+    <button class="b p" onclick="calKnown()">✍ Nhập hướng mũi tàu đã biết</button>
+    <button class="b p" onclick="calFromCog()">🛰 Lấy theo hướng đi COG</button>
+  </div>
+  <div class="grid"><button class="b" onclick="confirmBox('Đặt độ lệch lắp đặt về 0°?',()=>setOfs(0))">↺ Đặt lại 0°</button><button class="b" onclick="showAis()">📡 Nguồn HDG / ROT</button></div>
+  <p class="note">Ứng dụng tự cộng độ lệch từ (declination) theo vị trí để ra hướng Bắc thật. La bàn &amp; con quay của máy chỉ dùng khi không có AIS Pilot / la bàn tàu (hoặc khi chọn "La bàn máy" ở mục Cảm biến &amp; Kết nối). Trên hoa la bàn, mũi tàu lấy từ máy hiện chữ <b>MÁY</b>.</p>`,
+  typeof back==='function'?back:showSettings);
+  clearInterval(calTimer); calTimer=setInterval(()=>{ const c=$('calLive'); if(!c){ clearInterval(calTimer); calTimer=null; return; } c.innerHTML=calLive(); },700); }
 /* ================= Menu & Cài đặt ================= */
 function showMenu(){ const nAlm=set.alm.on!==false?Object.keys(alm).length:0, licSoon=licSt.ok&&licSt.exp-licNow()<7*86400000;
   openPanel('Chức năng',`<div class="grid">
@@ -2080,6 +2177,7 @@ function showSettings(){ const sf=(f,d)=>{ try{ const v=f(); return v==null?d:v;
   <h3 style="margin-top:14px">Quản lý &amp; Thiết bị</h3>
   <div class="set-row" onclick="showBoatSettings()"><div class="ic">🚤</div><div class="g"><b>Cài đặt tàu</b><small>${esc(boatSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showAis()"><div class="ic">📡</div><div class="g"><b>Cảm biến &amp; Kết nối</b><small>${esc(String(aisStatus||''))} · ${ais.size} tàu AIS</small></div><span class="ch">›</span></div>
+  <div class="set-row" onclick="showCompassCal(showSettings)"><div class="ic">🧭</div><div class="g"><b>Hiệu chỉnh la bàn</b><small>${esc(sf(calSub,''))}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showAlarms()"><div class="ic">⚠</div><div class="g"><b>Báo động &amp; Cảnh báo${nAlm?`<span class="badge">${nAlm}</span>`:''}</b><small>${esc(almSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showGpx()"><div class="ic">⇅</div><div class="g"><b>Nhập / Xuất GPX</b><small>${esc(gpxSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showLicense()"><div class="ic">🔑</div><div class="g"><b>Bản quyền${licSoon?'<span class="badge">!</span>':''}</b><small>${esc(licSub)}</small></div><span class="ch">›</span></div>
@@ -2247,6 +2345,7 @@ window.addEventListener('online',fetchNotices);
 if(anchor) redraw();
 if(!NA && navigator.geolocation) navigator.geolocation.watchPosition(p=>window.onGps(p.coords.latitude,p.coords.longitude,p.coords.speed==null?-1:p.coords.speed,p.coords.heading==null?-1:p.coords.heading,p.coords.accuracy,p.timestamp),()=>{}, {enableHighAccuracy:true});
 if(NA) NA.ready();
+try{ sensApply(); }catch(e){}
 setTimeout(connsBoot,1500);   // bật lại các kết nối thiết bị đã lưu
 </script>
 </body>

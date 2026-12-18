@@ -57,6 +57,7 @@ public class MainActivity extends Activity implements LocationListener {
     static final int REQ_LOC = 1, REQ_MBT = 10, REQ_GPX_IN = 11, REQ_GPX_OUT = 12;
 
     WebView web;
+    PhoneSensors psens;
     LocationManager lm;
     boolean gpsOn = false;
     final Handler ui = new Handler(Looper.getMainLooper());
@@ -149,6 +150,7 @@ public class MainActivity extends Activity implements LocationListener {
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("https://" + HOST + "/index.html");
 
+        psens = new PhoneSensors(this, this::js);
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
         else requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
@@ -194,11 +196,19 @@ public class MainActivity extends Activity implements LocationListener {
     @Override
     protected void onResume() {
         super.onResume();
+        if (psens != null) psens.resume();
         if (!gpsOn && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
     }
 
     @Override
+    protected void onPause() {
+        if (psens != null) psens.pause();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        if (psens != null) psens.stop();
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         try { if (lm != null && gnssCb != null) lm.unregisterGnssStatusCallback(gnssCb); } catch (Exception ignored) {}
         alarmOn = false;
@@ -219,6 +229,7 @@ public class MainActivity extends Activity implements LocationListener {
     // ---------- GPS ----------
     @Override
     public void onLocationChanged(Location l) {
+        if (psens != null) psens.setLocation(l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : 0);
         js("window.onGps&&onGps(" + l.getLatitude() + "," + l.getLongitude() + ","
                 + (l.hasSpeed() ? l.getSpeed() : -1) + "," + (l.hasBearing() ? l.getBearing() : -1) + ","
                 + (l.hasAccuracy() ? l.getAccuracy() : -1) + "," + l.getTime() + ")");
@@ -951,6 +962,12 @@ public class MainActivity extends Activity implements LocationListener {
             d.mkdirs();
             return new File(d, key.replaceAll("[^a-zA-Z0-9_]", "_") + ".json");
         }
+
+        @JavascriptInterface public void sensorStart() { ui.post(() -> { if (psens != null) psens.start(); }); }
+        @JavascriptInterface public void sensorStop() { ui.post(() -> { if (psens != null) psens.stop(); }); }
+        @JavascriptInterface public String sensorInfo() { return psens != null ? psens.info() : "{}"; }
+        /** Vị trí từ GPS tàu/AIS để tính độ lệch từ khi máy không có GPS riêng. */
+        @JavascriptInterface public void sensorLoc(double lat, double lon) { if (psens != null) psens.setLocation(lat, lon, 0); }
 
         @JavascriptInterface public void ready() {
             // máy đã cài hải đồ nền bằng bản trước (vùng phủ sai): đưa bản đồ tới đúng vùng một lần
