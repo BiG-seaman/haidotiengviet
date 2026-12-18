@@ -51,7 +51,6 @@ public class Conns {
     final Context ctx;
     final Sink sink;
     final Map<String, Conn> conns = new ConcurrentHashMap<>();
-    final ExecutorService sendExec = Executors.newSingleThreadExecutor();
     ConnectivityManager.NetworkCallback netCb;
     volatile Network cachedWifiNet;
 
@@ -112,6 +111,12 @@ public class Conns {
         volatile UsbSerialPort usb;
         volatile OutputStream out;
         volatile boolean kicked;
+        /** Hàng đợi gửi riêng cho từng kết nối: một kết nối Wi-Fi bị nghẽn không làm kẹt lệnh gửi máy lái qua cổng COM.
+         *  Giới hạn 64 câu, đầy thì bỏ câu cũ nhất (câu dẫn đường mới luôn quan trọng hơn câu cũ). */
+        final java.util.concurrent.ThreadPoolExecutor tx = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L,
+                java.util.concurrent.TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(64),
+                r -> { Thread t = new Thread(r, "conn-tx"); t.setDaemon(true); return t; },
+                new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
         Thread th;
 
         Conn(JSONObject o) {
@@ -127,6 +132,7 @@ public class Conns {
             try { if (sock != null) sock.close(); } catch (Exception ignored) {}
             try { if (udp != null) udp.close(); } catch (Exception ignored) {}
             try { if (usb != null) usb.close(); } catch (Exception ignored) {}
+            tx.shutdownNow();
             if (th != null) th.interrupt();
         }
 
@@ -232,8 +238,15 @@ public class Conns {
                 UsbDeviceConnection c = um.openDevice(dev);
                 if (c == null) throw new Exception("không mở được thiết bị USB");
                 UsbSerialPort p = drv.getPorts().get(0);
-                p.open(c);
-                p.setParameters(b, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
+                try {
+                    p.open(c);
+                    p.setParameters(b, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
+                } catch (Exception e) {
+                    // mở cổng lỗi: nhả kết nối USB ngay, tránh kẹt cổng (PL2303/CH340)
+                    try { p.close(); } catch (Exception ignored) {}
+                    try { c.close(); } catch (Exception ignored) {}
+                    throw e;
+                }
                 try { p.setDTR(true); p.setRTS(true); } catch (Exception ignored) {}
                 usb = p;
                 if (baud == 0) sink.status(id, "Đang dò tốc độ " + b + " baud…");
@@ -346,15 +359,14 @@ public class Conns {
                 netCb = null;
             }
         } catch (Exception ignored) {}
-        sendExec.shutdownNow();
     }
 
     /** Gửi câu NMEA ra kết nối (máy lái tự động / thiết bị nhận) tuần tự, tránh trộn byte. */
     public void send(String id, final String text) {
         final Conn c = conns.get(id);
-        if (c == null || c.out == null || sendExec.isShutdown()) return;
+        if (c == null || c.out == null || c.tx.isShutdown()) return;
         try {
-            sendExec.execute(() -> {
+            c.tx.execute(() -> {
                 try {
                     OutputStream o = c.out;
                     if (o != null) {

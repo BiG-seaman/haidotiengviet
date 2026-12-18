@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sao lưu dữ liệu người dùng (tuyến, điểm, cài đặt) nhưng KHÔNG sao lưu trạng thái dùng thử / gói CH Play,
+     để không thể khôi phục bản sao lưu cũ nhằm kéo dài thời gian dùng thử. Hải đồ lớn cũng không sao lưu. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="playstore.xml" />
+    <exclude domain="file" path="charts" />
+</full-backup-content>

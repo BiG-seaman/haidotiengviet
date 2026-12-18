@@ -56,13 +56,46 @@ public class PlayStore {
         connect();
     }
 
+    private int retry = 0;
+    private boolean closed = false;
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+
     private void connect() {
-        client.startConnection(new BillingClientStateListener() {
-            @Override public void onBillingSetupFinished(BillingResult r) {
-                if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) { queryPurchases(); queryDetails(); }
-            }
-            @Override public void onBillingServiceDisconnected() { }
-        });
+        if (closed) return;
+        try {
+            client.startConnection(new BillingClientStateListener() {
+                @Override public void onBillingSetupFinished(BillingResult r) {
+                    if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) { retry = 0; queryPurchases(); queryDetails(); }
+                    else reconnectLater();
+                }
+                // Dịch vụ Google Play bị ngắt (cập nhật CH Play, máy thiếu bộ nhớ…): tự nối lại, giãn dần 2 s → 1 phút
+                @Override public void onBillingServiceDisconnected() { reconnectLater(); }
+            });
+        } catch (Exception e) { reconnectLater(); }
+    }
+
+    private void reconnectLater() {
+        if (closed) return;
+        long d = Math.min(60000L, 2000L << Math.min(retry++, 5));
+        h.removeCallbacksAndMessages(null);
+        h.postDelayed(() -> { if (!closed && !client.isReady()) connect(); }, d);
+    }
+
+    /** Gọi khi app quay lại (onResume): kiểm tra lại gói (hết hạn / huỷ / vừa mua trên máy khác). */
+    void onResume() {
+        if (closed) return;
+        if (client.isReady()) queryPurchases(); else connect();
+    }
+
+    /** Gọi trong onDestroy: đóng kết nối Google Play Billing. */
+    void destroy() {
+        closed = true;
+        h.removeCallbacksAndMessages(null);
+        try { client.endConnection(); } catch (Exception ignored) {}
+    }
+
+    private static boolean isOurs(Purchase p) {
+        return p.getProducts() != null && p.getProducts().contains(PRODUCT_ID);
     }
 
     private void queryPurchases() {
@@ -70,7 +103,7 @@ public class PlayStore {
                 (r, list) -> {
                     if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) return;
                     boolean active = false;
-                    for (Purchase p : list) if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) active = true;
+                    for (Purchase p : list) if (isOurs(p) && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) active = true;
                     sp.edit().putBoolean("active", active).apply();
                     handle(list);
                 });
@@ -96,7 +129,7 @@ public class PlayStore {
     private void handle(List<Purchase> list) {
         boolean active = sp.getBoolean("active", false);
         for (Purchase p : list) {
-            if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+            if (!isOurs(p) || p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
             active = true;
             if (!p.isAcknowledged()) {
                 client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), r -> { });

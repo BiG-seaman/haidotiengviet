@@ -193,8 +193,9 @@ class KapChart:
             if self.img is None:
                 f = os.path.join(self.cache, "idx.u8")
                 if not (os.path.exists(f) and os.path.getsize(f) == self.w * self.h):
-                    arr = self._decode_all(open(self.path, "rb").read())
-                    tmp = f + ".tmp"
+                    with open(self.path, "rb") as fh:
+                        arr = self._decode_all(fh.read())
+                    tmp = f + ".tmp%d" % threading.get_ident()
                     arr.tofile(tmp)
                     os.replace(tmp, f)
                     del arr
@@ -205,14 +206,19 @@ class KapChart:
     def tile(self, z, x, y):
         f = os.path.join(self.cache, str(z), str(x), f"{y}.png")
         if os.path.exists(f):
-            d = open(f, "rb").read()
-            return d or None
+            try:
+                with open(f, "rb") as fh:
+                    d = fh.read()
+                return d or None
+            except OSError:
+                pass
         d = self._render(z, x, y)
         try:
             os.makedirs(os.path.dirname(f), exist_ok=True)
-            with open(f + ".tmp", "wb") as o:
+            tmp = f + ".tmp%d" % threading.get_ident()   # tên tạm riêng từng luồng: 2 yêu cầu cùng ô không tranh nhau
+            with open(tmp, "wb") as o:
                 o.write(d or b"")
-            os.replace(f + ".tmp", f)
+            os.replace(tmp, f)
         except Exception:
             pass
         return d

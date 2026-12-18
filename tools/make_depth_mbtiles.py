@@ -263,13 +263,19 @@ def ty2lat(y, z): return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y /
 
 
 class Pyramid:
-    """Các mức lưới thu nhỏ (trung bình 2x2) để vẽ mức zoom thấp không bị răng cưa."""
+    """Các mức lưới thu nhỏ (gom 2x2 theo chỗ nông nhất) để vẽ mức zoom thấp không bị răng cưa."""
     def __init__(self, lats, lons, grid):
         self.levels = [(lats, lons, grid)]
         while len(self.levels[-1][0]) > 600:
             la, lo, g = self.levels[-1]
             r, c = (g.shape[0] // 2) * 2, (g.shape[1] // 2) * 2
-            g2 = np.nanmean(g[:r, :c].reshape(r // 2, 2, c // 2, 2), axis=(1, 3)).astype(np.float32)
+            # An toàn hàng hải: gom 2x2 lấy giá trị CAO nhất (= chỗ NÔNG nhất; ô có đất thì giữ là đất),
+            # không lấy trung bình – trung bình làm mất bãi cạn/đá ngầm nhỏ và kéo sai độ sâu ven bờ.
+            with np.errstate(all="ignore"):
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    g2 = np.nanmax(g[:r, :c].reshape(r // 2, 2, c // 2, 2), axis=(1, 3)).astype(np.float32)
             self.levels.append((la[:r].reshape(-1, 2).mean(1), lo[:c].reshape(-1, 2).mean(1), g2))
 
     def pick(self, deg_per_px):

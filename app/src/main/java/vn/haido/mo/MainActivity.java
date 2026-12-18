@@ -58,6 +58,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     WebView web;
     PhoneSensors psens;
+    PlayStore playStore;
     LocationManager lm;
     boolean gpsOn = false;
     final Handler ui = new Handler(Looper.getMainLooper());
@@ -148,7 +149,7 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
-        if (BuildConfig.PLAY) web.addJavascriptInterface(new PlayStore(this, web), "PlayStore");
+        if (BuildConfig.PLAY) { playStore = new PlayStore(this, web); web.addJavascriptInterface(playStore, "PlayStore"); }
         web.loadUrl("https://" + HOST + "/index.html");
 
         psens = new PhoneSensors(this, this::js);
@@ -203,6 +204,7 @@ public class MainActivity extends Activity implements LocationListener {
     protected void onResume() {
         super.onResume();
         if (psens != null) psens.resume();
+        if (playStore != null) playStore.onResume();
         if (!gpsOn && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
     }
 
@@ -215,6 +217,7 @@ public class MainActivity extends Activity implements LocationListener {
     @Override
     protected void onDestroy() {
         if (psens != null) psens.stop();
+        if (playStore != null) playStore.destroy();
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         try { if (lm != null && gnssCb != null) lm.unregisterGnssStatusCallback(gnssCb); } catch (Exception ignored) {}
         alarmOn = false;
@@ -400,21 +403,19 @@ public class MainActivity extends Activity implements LocationListener {
                 toast("Đang cài hải đồ nền mặc định…");
                 long size = -1;
                 try { size = getAssets().openFd("default.mbtiles").getLength(); } catch (Exception ignored) {}
-                InputStream in = getAssets().open("default.mbtiles");
-                OutputStream o = new FileOutputStream(tmp);
-                byte[] buf = new byte[1 << 20];
-                long done = 0;
-                int n, lastPct = -1;
-                while ((n = in.read(buf)) > 0) {
-                    o.write(buf, 0, n);
-                    done += n;
-                    if (size > 0) {
-                        int pct = (int) (done * 100 / size);
-                        if (pct != lastPct && pct % 5 == 0) { lastPct = pct; js("window.onImportProgress&&onImportProgress(" + pct + "," + JSONObject.quote("hải đồ nền") + ")"); }
+                try (InputStream in = getAssets().open("default.mbtiles"); OutputStream o = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[1 << 20];
+                    long done = 0;
+                    int n, lastPct = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                        done += n;
+                        if (size > 0) {
+                            int pct = (int) (done * 100 / size);
+                            if (pct != lastPct && pct % 5 == 0) { lastPct = pct; js("window.onImportProgress&&onImportProgress(" + pct + "," + JSONObject.quote("hải đồ nền") + ")"); }
+                        }
                     }
                 }
-                o.close();
-                in.close();
                 if (out.exists()) out.delete();
                 if (!tmp.renameTo(out)) throw new Exception("rename");
                 if (openChart(out)) {
@@ -744,21 +745,19 @@ public class MainActivity extends Activity implements LocationListener {
         try {
             infos.remove(id);
             closePool(id);
-            InputStream in = getContentResolver().openInputStream(uri);
-            OutputStream o = new FileOutputStream(tmp);
-            byte[] buf = new byte[1 << 20];
-            long done = 0;
-            int n, lastPct = -1;
-            while ((n = in.read(buf)) > 0) {
-                o.write(buf, 0, n);
-                done += n;
-                if (size > 0) {
-                    int pct = (int) (done * 100 / size);
-                    if (pct != lastPct) { lastPct = pct; js("window.onImportProgress&&onImportProgress(" + pct + "," + JSONObject.quote(label) + ")"); }
+            try (InputStream in = getContentResolver().openInputStream(uri); OutputStream o = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[1 << 20];
+                long done = 0;
+                int n, lastPct = -1;
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                    done += n;
+                    if (size > 0) {
+                        int pct = (int) (done * 100 / size);
+                        if (pct != lastPct) { lastPct = pct; js("window.onImportProgress&&onImportProgress(" + pct + "," + JSONObject.quote(label) + ")"); }
+                    }
                 }
             }
-            o.close();
-            in.close();
             // nhận dạng theo nội dung: đặt đúng đuôi tệp dù tên tệp gốc không có
             String kind = chartKind(tmp);
             if (kind == null) {
@@ -852,19 +851,18 @@ public class MainActivity extends Activity implements LocationListener {
                 if (code != 200 && code != 206) throw new Exception("HTTP " + code);
                 if (code == 200) have = 0;
                 long len = c.getContentLengthLong(), size = len > 0 ? have + len : -1;
-                InputStream in = c.getInputStream();
-                OutputStream o = new FileOutputStream(part, have > 0);
-                byte[] buf = new byte[1 << 18];
-                long done = have, lastT = 0;
-                int r;
-                while ((r = in.read(buf)) > 0) {
-                    if (dlCancel) break;
-                    o.write(buf, 0, r);
-                    done += r;
-                    long now = System.currentTimeMillis();
-                    if (now - lastT > 500) { lastT = now; js("window.onDriveProgress&&onDriveProgress(" + idx + "," + total + "," + JSONObject.quote(name) + "," + done + "," + size + ")"); }
+                try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(part, have > 0)) {
+                    byte[] buf = new byte[1 << 18];
+                    long done = have, lastT = 0;
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        if (dlCancel) break;
+                        o.write(buf, 0, r);
+                        done += r;
+                        long now = System.currentTimeMillis();
+                        if (now - lastT > 500) { lastT = now; js("window.onDriveProgress&&onDriveProgress(" + idx + "," + total + "," + JSONObject.quote(name) + "," + done + "," + size + ")"); }
+                    }
                 }
-                o.close(); in.close();
                 if (dlCancel) return "Đã dừng";
                 if (size > 0 && part.length() < size) throw new Exception("mất kết nối");
                 // thay tệp cũ cùng tên (nếu đang mở thì đóng trước)
@@ -908,14 +906,23 @@ public class MainActivity extends Activity implements LocationListener {
                 } catch (Exception e) { toast("Không đọc được tệp"); }
             }).start();
         } else if (req == REQ_GPX_OUT && pendingGpx != null) {
-            try {
-                OutputStream o = getContentResolver().openOutputStream(uri);
-                o.write(pendingGpx.getBytes(StandardCharsets.UTF_8));
-                o.close();
-                toast("Đã xuất tệp GPX");
-            } catch (Exception e) { toast("Không ghi được tệp"); }
-            pendingGpx = null;
+            final String gpx = pendingGpx; pendingGpx = null;
+            // ghi tệp ở luồng nền (tuyến/vết dài có thể vài MB), không làm khựng giao diện
+            new Thread(() -> {
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                    if (o == null) throw new Exception("null");
+                    o.write(gpx.getBytes(StandardCharsets.UTF_8));
+                    toast("Đã xuất tệp GPX");
+                } catch (Exception e) { toast("Không ghi được tệp"); }
+            }, "gpx-out").start();
         }
+    }
+
+    static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] ch = f.listFiles();
+        if (ch != null) for (File c : ch) deleteTree(c);
+        f.delete();
     }
 
     void pick(int req) {
@@ -1036,7 +1043,14 @@ public class MainActivity extends Activity implements LocationListener {
             File[] fs = chartDir().listFiles();
             if (fs != null) for (File f : fs) {
                 String nm = f.getName();
-                if ((nm.matches("(?i).*\\.(mbtiles|kap|sqlitedb)$") && nm.replaceAll(EXT_RE, "").equals(id)) || nm.equals(id + ".mbtiles.zooms.json")) f.delete();
+                if ((nm.matches("(?i).*\\.(mbtiles|kap|sqlitedb)$") && nm.replaceAll(EXT_RE, "").equals(id))
+                        || nm.toLowerCase(java.util.Locale.ROOT).equals((id + ".mbtiles.zooms.json").toLowerCase(java.util.Locale.ROOT))) {
+                    if (KapChart.isKap(f)) {
+                        // xoá luôn bộ đệm giải mã KAP (idx.u8 có thể tới hàng trăm MB)
+                        try { deleteTree(new KapChart(f, new File(getCacheDir(), "kap")).cache); } catch (Exception ignored) {}
+                    }
+                    f.delete();
+                }
             }
         }
 

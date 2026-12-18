@@ -8,6 +8,12 @@ Mỗi phần chép mọi ô (mọi zoom) nằm trong vùng đó; ô zoom nhỏ �
 import math
 import os
 import sqlite3
+import urllib.parse
+
+
+def _uri(path):
+    """Đường dẫn → URI SQLite; mã hoá # ? % để thư mục có các ký tự này không làm hỏng việc chia tệp."""
+    return "file:" + urllib.parse.quote(os.path.abspath(path).replace("\\", "/"), safe="/:")
 
 
 def _fmt_ll(lat, lon):
@@ -16,7 +22,7 @@ def _fmt_ll(lat, lon):
 
 def plan(src, target_bytes):
     """Trả về (maxz, zooms, [ (x0,x1,y0,y1, est_bytes) ... ]) theo toạ độ ô ở zoom lớn nhất (hàng TMS)."""
-    db = sqlite3.connect("file:" + src.replace("\\", "/") + "?mode=ro", uri=True)
+    db = sqlite3.connect(_uri(src) + "?mode=ro", uri=True)
     try:
         zooms = [r[0] for r in db.execute("SELECT DISTINCT zoom_level FROM tiles ORDER BY 1") if r[0] is not None]
         if not zooms:
@@ -76,7 +82,7 @@ def split_mbtiles(src, out_dir, target_bytes, progress=None, cancel=lambda: Fals
     stem = os.path.splitext(os.path.basename(src))[0]
     meta = {}
     try:
-        m = sqlite3.connect("file:" + src.replace("\\", "/") + "?mode=ro", uri=True)
+        m = sqlite3.connect(_uri(src) + "?mode=ro", uri=True)
         meta = {str(k): v for k, v in m.execute("SELECT name, value FROM metadata")}
         m.close()
     except Exception:
@@ -96,11 +102,11 @@ def split_mbtiles(src, out_dir, target_bytes, progress=None, cancel=lambda: Fals
         fn = os.path.join(out_dir, "%s_%02d_%s.mbtiles" % (stem, i, _fmt_ll((lat_s + lat_n) / 2, (lon_w + lon_e) / 2)))
         if os.path.exists(fn):
             os.remove(fn)
-        o = sqlite3.connect("file:" + fn.replace("\\", "/"), uri=True)
+        o = sqlite3.connect(_uri(fn), uri=True)
         o.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;"
                         "CREATE TABLE metadata (name TEXT, value TEXT);"
                         "CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);")
-        o.execute("ATTACH DATABASE ? AS s", ("file:" + src.replace("\\", "/") + "?mode=ro",))
+        o.execute("ATTACH DATABASE ? AS s", (_uri(src) + "?mode=ro",))
         md = dict(meta)
         md.update({"name": "%s – phần %d" % (base_name, i), "bounds": "%.6f,%.6f,%.6f,%.6f" % (lon_w, lat_s, lon_e, lat_n),
                    "minzoom": str(zooms[0]), "maxzoom": str(maxz), "type": md.get("type", "overlay")})

@@ -1,7 +1,8 @@
 /* Hải đồ VN – cầu nối giao diện với phần lõi Windows (thay cho window.Android trên điện thoại) */
 (function(){
-  const sx=(m,u,body)=>{ const x=new XMLHttpRequest(); x.open(m,u,false); if(body!=null) x.setRequestHeader('Content-Type','text/plain;charset=utf-8'); x.send(body==null?null:body); return x; };
-  const post=(u,body)=>fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body==null?'':body}).then(r=>r.text()).catch(()=>'');
+  const TK=window.HD_TOKEN||'';   // mã phiên do máy chủ nội bộ cấp: trang web lạ không gọi được /api/*
+  const sx=(m,u,body)=>{ const x=new XMLHttpRequest(); x.open(m,u,false); x.setRequestHeader('X-HD-Token',TK); if(body!=null) x.setRequestHeader('Content-Type','text/plain;charset=utf-8'); x.send(body==null?null:body); return x; };
+  const post=(u,body)=>fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8','X-HD-Token':TK},body:body==null?'':body}).then(r=>r.text()).catch(()=>'');
   let ac=null, alarmT=0;
   function tone(f,ms){ try{ ac=ac||new AudioContext(); const o=ac.createOscillator(), g=ac.createGain(); o.type='square'; o.frequency.value=f; g.gain.value=0.12; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+ms/1000); }catch(e){} }
   window.Android={
@@ -33,7 +34,7 @@
   // sự kiện từ phần lõi: NMEA, trạng thái kết nối, thông báo, hải đồ thay đổi
   const early=[]; const run=m=>{ try{ const f=window[m.fn]; if(typeof f==='function') f.apply(null,m.args||[]); }catch(_){} };
   window.addEventListener('load',()=>{ setTimeout(()=>{ while(early.length) run(early.shift()); },300); });
-  function listen(){ const es=new EventSource('/api/events');
+  function listen(){ const es=new EventSource('/api/events?t='+encodeURIComponent(TK));
     es.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(_){ return; }
       if(document.readyState!=='complete'){ early.push(m); return; } run(m); };
     es.onerror=()=>{ es.close(); setTimeout(listen,3000); }; }

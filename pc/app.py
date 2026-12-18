@@ -10,7 +10,7 @@ Dùng chung giao diện (web/index.html) với app Android. Phần này thay cho
 Cửa sổ dùng Microsoft Edge WebView2 (qua pywebview). Nếu không có, mở bằng Edge/trình duyệt.
 """
 import hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
-import shutil, urllib.parse, urllib.request, webbrowser
+import secrets, shutil, urllib.parse, urllib.request, webbrowser
 
 APP_NAME = "Hải đồ VN"
 UA = "HaiDoVN-PC/1.0 (Windows; ung dung hai do ca nhan)"
@@ -43,6 +43,12 @@ def say(*a):
 
 def log(*a):
     try:
+        # giới hạn nhật ký ~2 MB: quá thì đổi tên sang .1 (giữ 1 bản cũ), không phình vô hạn
+        try:
+            if os.path.getsize(LOG) > 2 * 1024 * 1024:
+                os.replace(LOG, LOG + ".1")
+        except OSError:
+            pass
         with open(LOG, "a", encoding="utf-8") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
     except Exception:
@@ -680,12 +686,15 @@ DIALOG_LOCK = threading.Lock()
 
 # ---------------- Máy chủ nội bộ ----------------
 INJECT = None
+# Mã phiên ngẫu nhiên mỗi lần chạy: chỉ trang do chính app phục vụ mới biết, nên trang web lạ mở trong Chrome/Edge
+# không gọi được /api/* (đọc bản quyền, xoá hải đồ, mở liên kết…) dù biết cổng 127.0.0.1.
+TOKEN = secrets.token_urlsafe(24)
 
 
 def page():
     global INJECT
     html = open(os.path.join(WEB, "index.html"), encoding="utf-8").read()
-    head = ('<script>window.HD_PC=true;window.HD_SHARDS=' + json.dumps(SHARDS) + ';</script>'
+    head = ('<script>window.HD_PC=true;window.HD_TOKEN=' + json.dumps(TOKEN) + ';window.HD_SHARDS=' + json.dumps(SHARDS) + ';</script>'
             '<script src="/pc.js"></script>')
     return html.replace("<head>", "<head>\n" + head, 1).encode("utf-8")
 
@@ -701,7 +710,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if re.match(r"^/(m|t)/", self.path or ""):
+            # ô hải đồ được tải từ nhiều cổng song song (SHARDS) → cần CORS; chỉ là ảnh, không có dữ liệu riêng tư
+            self.send_header("Access-Control-Allow-Origin", "*")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -713,12 +724,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.rfile.read(n).decode("utf-8") if n else ""
 
     def do_OPTIONS(self):
-        self.send(204, extra={"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "*"})
+        # không cho trang web khác gọi chéo (CORS) vào máy chủ nội bộ
+        self.send(403)
+
+    def guard(self, p, q):
+        """Chặn DNS-rebinding (Host phải là máy này) và yêu cầu mã phiên cho mọi /api/*."""
+        host = (self.headers.get("Host") or "").split(":")[0].strip("[]").lower()
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            self.send(403)
+            return False
+        if p.startswith("/api/"):
+            tok = self.headers.get("X-HD-Token") or q.get("t", "")
+            if not secrets.compare_digest(str(tok), TOKEN):
+                self.send(403)
+                return False
+            org = self.headers.get("Origin")
+            if org and not re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$", org):
+                self.send(403)
+                return False
+        return True
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
         p = u.path
+        if not self.guard(p, q):
+            return
         try:
             if p in ("/", "/index.html"):
                 return self.send(200, page(), "text/html; charset=utf-8", {"Cache-Control": "no-store"})
@@ -784,6 +815,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
         p = u.path
+        if not self.guard(p, q):
+            return
         try:
             b = self.body()
             if p == "/api/save":
@@ -1085,13 +1118,13 @@ def selftest(url):
         db.execute("INSERT INTO tiles VALUES(5,25,(1<<5)-1-14,?)", (png,))
         db.commit(); db.close()
         cid = CHARTS.open(mb)
-        get = lambda pth: urllib.request.urlopen(url.rstrip("/") + pth, timeout=10)
+        get = lambda pth: urllib.request.urlopen(urllib.request.Request(url.rstrip("/") + pth, headers={"X-HD-Token": TOKEN}), timeout=10)
         assert b"HD_PC" in get("/").read(), "index"
         assert b"Android" in get("/pc.js").read(), "pc.js"
         lst = json.loads(get("/api/charts").read())
         assert any(c["id"] == cid for c in lst), "charts"
         assert get(f"/m/{urllib.parse.quote(cid)}/5/25/14").read() == png, "tile"
-        req = urllib.request.Request(url.rstrip("/") + "/api/save?k=tt", data=b'{"a":1}', method="POST")
+        req = urllib.request.Request(url.rstrip("/") + "/api/save?k=tt", data=b'{"a":1}', method="POST", headers={"X-HD-Token": TOKEN})
         urllib.request.urlopen(req, timeout=10)
         assert get("/api/load?k=tt").read() == b'{"a":1}', "save/load"
         CHARTS.remove(cid)

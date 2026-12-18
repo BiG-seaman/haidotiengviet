@@ -469,6 +469,8 @@ const store = {
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// chuỗi JS an toàn để đặt trong thuộc tính onclick="…": tên tệp có dấu nháy ' hoặc " không còn làm vỡ nút bấm
+const jsa = s => esc(JSON.stringify(String(s==null?'':s)));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ================= Dữ liệu ================= */
@@ -485,7 +487,7 @@ set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.28';
+const APP_VER='1.29';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -1135,7 +1137,9 @@ function parseNmea0183(line){ const f=line.split('*')[0].split(','), t=f[0].slic
       if(dv!=null) h+=f[3]==='W'?-dv:dv; if(vr!=null) h+=f[5]==='W'?-vr:vr; else if(ship.magvar!=null) h+=ship.magvar; setHdg(h,'nmea'); break; }
     case 'HDM': { if(hs!=='ALL'&&hs!=='HDM') break; let h=num(f[1]); if(h==null) return; if(ship.magvar!=null) h+=ship.magvar; setHdg(h,'nmea'); break; }
     case 'ROT': { if(set.sens.rotSrc!=='nmea') break; const r=num(f[1]); if(r!=null&&f[2]!=='V'){ ship.rot=r; ship.rotT=now; ship.rotKind='nmea'; } break; }
-    case 'DPT': { const d=num(f[1]), o=num(f[2]); if(d!=null){ ship.depth=d+(o>0?o:0); ship.depthT=now; } break; }
+    // DPT: độ sâu dưới đầu dò + offset. Offset dương = mặt nước→đầu dò (độ sâu tính từ mặt nước);
+    // offset âm = đầu dò→đáy ky (độ sâu DƯỚI KY tàu). Trước đây bỏ qua offset âm → hiện sâu hơn thực tế dưới ky (nguy hiểm).
+    case 'DPT': { const d=num(f[1]), o=num(f[2]); if(d!=null){ ship.depth=Math.max(0,d+(o!=null&&isFinite(o)?o:0)); ship.depthT=now; } break; }
     case 'DBT': { const d=num(f[3]); if(d!=null){ ship.depth=d; ship.depthT=now; } break; }
   } }
 function ownAis(r){ const now=Date.now();
@@ -1540,16 +1544,16 @@ function showLayers(){ let h=`<label class="sw"><input type="checkbox" ${set.osm
   ${PC?`<div class="grid"><button class="b" onclick="splitAsk()">✂ Chia nhỏ tệp hải đồ lớn</button></div><p class="note">Dành cho người quản lý kho: cắt tệp MBTiles lớn thành nhiều tệp nhỏ theo vùng (mỗi tệp đủ mọi mức zoom), rồi chép lên Google Drive để khách chọn tải từng vùng.</p>`:''}
   <h3 style="margin:14px 0 4px">Hải đồ của bạn</h3>`;
   const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
-  h+=oc.length?oc.map((c,i)=>`<div class="row"><input type="checkbox" style="width:22px;height:22px" ${set.charts[c.id]!==false?'checked':''} onchange="set.charts['${esc(c.id)}']=this.checked;saveSet();redraw()"><div class="g" onclick="zoomChart('${esc(c.id)}')"><b>${esc(c.name)}</b><small>${c.format==='pbf'?'⚠ Dạng vector – chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${(c.size/1048576).toFixed(1)} MB</small></div>`+
-    (oc.length>1?`<button class="b" ${i===0?'disabled style="opacity:.35"':''} onclick="moveChart('${esc(c.id)}',1)">▲</button><button class="b" ${i===oc.length-1?'disabled style="opacity:.35"':''} onclick="moveChart('${esc(c.id)}',-1)">▼</button>`:'')+
-    `<button class="b r" onclick="delChart('${esc(c.id)}')">Xoá</button></div>`).join(''):'<p class="note">Chưa có hải đồ nào. Bấm Chèn hải đồ bên dưới.</p>';
+  h+=oc.length?oc.map((c,i)=>`<div class="row"><input type="checkbox" style="width:22px;height:22px" ${set.charts[c.id]!==false?'checked':''} onchange="set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()"><div class="g" onclick="zoomChart(${jsa(c.id)})"><b>${esc(c.name)}</b><small>${c.format==='pbf'?'⚠ Dạng vector – chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${(c.size/1048576).toFixed(1)} MB</small></div>`+
+    (oc.length>1?`<button class="b" ${i===0?'disabled style="opacity:.35"':''} onclick="moveChart(${jsa(c.id)},1)">▲</button><button class="b" ${i===oc.length-1?'disabled style="opacity:.35"':''} onclick="moveChart(${jsa(c.id)},-1)">▼</button>`:'')+
+    `<button class="b r" onclick="delChart(${jsa(c.id)})">Xoá</button></div>`).join(''):'<p class="note">Chưa có hải đồ nào. Bấm Chèn hải đồ bên dưới.</p>';
   if(oc.length>1) h+=`<p class="note">Tệp ở trên được vẽ đè lên tệp ở dưới. Mặc định app tự xếp tệp chi tiết (zoom cao) lên trên, tệp tổng quát (zoom thấp) xuống dưới, nên khi phóng to thu nhỏ app tự chuyển sang tệp phù hợp. ${set.chartOrder?'<a href="#" onclick="autoOrder();return false" style="color:#7cc4ff">Xếp lại tự động</a>':''}</p>`;
   h+=`<div class="grid"><button class="b p" onclick="pickChart()">＋ Chèn hải đồ</button></div><p class="note">Chọn nhiều tệp: trong trình chọn tệp, nhấn giữ một tệp rồi chạm thêm các tệp khác, sau đó bấm Chọn/Mở. Các dạng hải đồ chèn được: <b>MBTiles</b> (.mbtiles, ảnh PNG/JPG/WebP), <b>KAP/BSB</b> (.kap – hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (.sqlitedb – RMaps, OsmAnd). ${PC?'Trên máy tính, tệp được dùng ngay tại chỗ (không chép); đừng di chuyển hay xoá tệp gốc. Giữ phím Ctrl để chọn nhiều tệp. Nút Xoá chỉ gỡ khỏi danh sách, không xoá tệp.':'Tệp được chép vào bộ nhớ riêng của app; sau khi chèn xong có thể xoá tệp gốc.'}</p>`;
   openPanel('Hải đồ',h); drvLoadCats(); }
 /* ---- Kho hải đồ trên Google Drive (thư mục gán ở trang quản lý của máy chủ bản quyền) ---- */
 let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'}];
 let drvBusy=false;
-function drvCatsHtml(){ return drvCats.map(c=>`<button class="b p" onclick="drvOpen('${esc(c.key)}')">⬇ ${esc(c.name)}</button>`).join(''); }
+function drvCatsHtml(){ return drvCats.map(c=>`<button class="b p" onclick="drvOpen(${jsa(c.key)})">⬇ ${esc(c.name)}</button>`).join(''); }
 async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
 async function drvOpen(key){ if(drvBusy) return toast('Đang tải hải đồ…');
   const c=drvCats.find(x=>x.key===key)||{name:''}; if(c.ready===false) return toast(c.name+': chưa có hải đồ. Liên hệ Mr Công 0586 568 569.');
@@ -1794,7 +1798,7 @@ window.onConnStatus=function(id,st){ connSt[id]=st; const c=set.conns.find(x=>x.
   aisStatus=set.conns.filter(x=>x.on).map(x=>connName(x)+': '+(connSt[x.id]||'…')).join(' · ')||'Chưa kết nối';
   const e=$('cst_'+id); if(e) e.textContent=st; const d=$('aisdev'); if(d) d.innerHTML=devStatus(); };
 window.onAisStatus=function(s){ aisStatus=s; const e=$('aisdev'); if(e) e.innerHTML=devStatus(); };
-function connStart(c){ if(!NA||!NA.connOpen) return; NA.connOpen(JSON.stringify({id:c.id,type:c.type,host:c.host,port:+c.port||0,baud:+c.baud||0})); }
+function connStart(c){ if(!NA||!NA.connOpen) return; delete connLastRx[c.id]; NA.connOpen(JSON.stringify({id:c.id,type:c.type,host:c.host,port:+c.port||0,baud:+c.baud||0})); }
 function connStop(c){ if(NA&&NA.connClose) NA.connClose(c.id); connSt[c.id]='Đã tắt'; }
 function connsBoot(){ for(const c of set.conns) if(c.on) connStart(c); apSchedule(); }
 function connToggle(id,on){ const c=set.conns.find(x=>x.id===id); if(!c) return; c.on=on; saveSet(); if(on) connStart(c); else connStop(c); apSchedule(); showAis(); }
