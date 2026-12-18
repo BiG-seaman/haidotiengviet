@@ -20,6 +20,30 @@ const TRIAL_DAYS = 7; const trialDays = p => /^draftsurvey/i.test(String(p || ""
 const EPOCH = Date.UTC(2025, 0, 1);
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+// Ghi bản ghi k:/l:/t: kèm "metadata" (≤ 1 KB) để trang quản trị đọc danh sách bằng LIC.list mà không cần
+// gọi LIC.get từng bản ghi (Cloudflare giới hạn 1.000 thao tác KV mỗi lượt gọi → trang quản trị không sập khi nhiều máy).
+function wrapKV(kv) {
+  return new Proxy(kv, { get(t, prop) {
+    if (prop === "put") return (key, val, opts) => {
+      if (/^[ktl]:/.test(key) && typeof val === "string" && val.length <= 1000 && !(opts && opts.metadata)) {
+        try { opts = { ...(opts || {}), metadata: JSON.parse(val) }; } catch (e) {}
+      }
+      return t.put(key, val, opts);
+    };
+    const v = t[prop]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+}
+// Phiên đăng nhập quản trị: mã ký HMAC hết hạn sau 12 giờ, khoá ký = băm mật khẩu (đổi mật khẩu là mọi phiên cũ hết hiệu lực).
+// Trình duyệt chỉ giữ mã phiên, không giữ mật khẩu.
+async function hmacHex(keyStr, msg) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(keyStr), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)))].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function mkTok(pw) { const exp = Date.now() + 12 * 3600000; return exp + "." + await hmacHex(pw.h, "adm|" + exp); }
+async function okTok(pw, tok) {
+  const m = /^(\d+)\.([0-9a-f]{64})$/.exec(String(tok || "")); if (!m || +m[1] < Date.now()) return false;
+  const want = await hmacHex(pw.h, "adm|" + m[1]); let d = 0; for (let i = 0; i < 64; i++) d |= want.charCodeAt(i) ^ m[2].charCodeAt(i); return d === 0;
+}
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS } });
 const enc = new TextEncoder();
 
@@ -425,6 +449,8 @@ async function api(req, env, path) {
     if (a === "status") return json({ hasPw: !!pw });
     if (a === "setpw") {
       if (pw) return json({ error: "Đã có mật khẩu" }, 403);
+      // đặt mật khẩu lần đầu phải kèm khoá bí mật ADMIN_INIT_KEY (biến bí mật của Worker) – người lạ không chiếm được trang quản trị
+      if (!env.ADMIN_INIT_KEY || String(body.init || "") !== env.ADMIN_INIT_KEY) return json({ error: "Cần khoá khởi tạo (ADMIN_INIT_KEY) để đặt mật khẩu lần đầu" }, 403);
       if (!body.newpw || String(body.newpw).length < 6) return json({ error: "Mật khẩu tối thiểu 6 ký tự" }, 400);
       const salt = b32(crypto.getRandomValues(new Uint8Array(10)));
       await env.LIC.put("admin:pw", JSON.stringify({ salt, h: await hashPw(String(body.newpw), salt) }));
@@ -432,13 +458,15 @@ async function api(req, env, path) {
     }
     const failK = "afail:" + ip, fails = +(await env.LIC.get(failK) || 0);
     if (fails >= 10) return json({ error: "Sai mật khẩu quá nhiều lần, thử lại sau 30 phút" }, 429);
-    if (!pw || await hashPw(String(body.pw || ""), pw.salt) !== pw.h) { await env.LIC.put(failK, String(fails + 1), { expirationTtl: 1800 }); return json({ error: "Sai mật khẩu" }, 401); }
-    if (a === "login") return json({ ok: true });
+    const tokOk = pw && body.tok && await okTok(pw, body.tok);
+    if (!tokOk && (!pw || await hashPw(String(body.pw || ""), pw.salt) !== pw.h)) { await env.LIC.put(failK, String(fails + 1), { expirationTtl: 1800 }); return json({ error: body.tok && !body.pw ? "Phiên đăng nhập đã hết hạn" : "Sai mật khẩu" }, 401); }
+    if (a === "login") return json({ ok: true, tok: await mkTok(pw) });
     if (a === "chpw") {
       if (!body.newpw || String(body.newpw).length < 6) return json({ error: "Mật khẩu tối thiểu 6 ký tự" }, 400);
       const salt = b32(crypto.getRandomValues(new Uint8Array(10)));
-      await env.LIC.put("admin:pw", JSON.stringify({ salt, h: await hashPw(String(body.newpw), salt) }));
-      return json({ ok: true });
+      const npw = { salt, h: await hashPw(String(body.newpw), salt) };
+      await env.LIC.put("admin:pw", JSON.stringify(npw));
+      return json({ ok: true, tok: await mkTok(npw) });
     }
     if (a === "newkey") {
       const days = Math.max(1, Math.min(36500, parseInt(body.days, 10) || 365));
@@ -571,12 +599,19 @@ async function api(req, env, path) {
       return json({ cfg: out });
     }
     if (a === "list") {
-      const out = { keys: [], lic: [], trials: [] };
+      const out = { keys: [], lic: [], trials: [] }; let budget = 600;
       for (const [pre, arr] of [["k:", out.keys], ["l:", out.lic], ["t:", out.trials]]) {
         let cursor;
         do {
           const r = await env.LIC.list({ prefix: pre, cursor, limit: 1000 });
-          for (const k of r.keys) { const v = await env.LIC.get(k.name, "json"); if (v) arr.push({ name: k.name.slice(2), ...v }); }
+          for (const k of r.keys) {
+            let v = k.metadata;
+            if (!v && budget > 0) {   // bản ghi cũ chưa có metadata: đọc 1 lần rồi ghi lại kèm metadata (tự chuyển dần)
+              budget -= 2; v = await env.LIC.get(k.name, "json");
+              if (v) { const raw = JSON.stringify(v); if (raw.length <= 1000) await env.LIC.put(k.name, raw); }
+            }
+            if (v) arr.push({ name: k.name.slice(2), ...v }); else if (!k.metadata) out.pending = (out.pending || 0) + 1;
+          }
           cursor = r.list_complete ? null : r.cursor;
         } while (cursor && arr.length < 3000);
       }
@@ -637,7 +672,13 @@ async function addSizes(env, files) {
 
 export default {
   async fetch(req, env) {
+    env = { ...env, LIC: env.LIC ? wrapKV(env.LIC) : env.LIC };
     const url = new URL(req.url);
+    if (url.pathname === "/admin/api") {   // trang quản trị chỉ gọi cùng nguồn: không mở CORS cho trang web khác
+      if (req.method === "OPTIONS") return new Response(null, { status: 403 });
+      let r; try { r = await api(req, env, url.pathname); } catch (e) { r = json({ error: "Lỗi máy chủ: " + e.message }, 500); }
+      r = new Response(r.body, r); r.headers.delete("Access-Control-Allow-Origin"); return r;
+    }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/admin") return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     if (url.pathname === "/payqr.js") return new Response(PAYQR_JS, { headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "max-age=600", ...CORS } });
@@ -896,20 +937,22 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px
 <h2>Đổi mật khẩu</h2><div class="row"><input id="npw" type="password" placeholder="Mật khẩu mới (≥ 6 ký tự)"><button class="s" onclick="chpw()">Đổi</button></div>
 </div>
 <script>
-const $=id=>document.getElementById(id); let PW=sessionStorage.getItem('pw')||'';
+const $=id=>document.getElementById(id); let PW='', TOK=sessionStorage.getItem('tok')||''; sessionStorage.removeItem('pw');
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function call(action,o={}){ const r=await fetch('/admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,pw:PW,...o})}); return r.json(); }
+async function call(action,o={}){ const b={action,...o}; if(TOK&&!b.pw) b.tok=TOK; else if(!TOK&&PW) b.pw=PW;
+  const r=await fetch('/admin/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); const j=await r.json();
+  if(j.tok){ TOK=j.tok; sessionStorage.setItem('tok',TOK); } if(r.status===401&&TOK&&action!=='login'){ TOK=''; sessionStorage.removeItem('tok'); location.reload(); } return j; }
 const fmt=t=>t?new Date(t).toLocaleString('vi-VN',{hour12:false}):'';
 const fid=s=>s&&s.length===12?s.slice(0,4)+'-'+s.slice(4,8)+'-'+s.slice(8):s;
 // Tên ứng dụng theo mã "plat" app gửi lên; loại máy theo chữ đầu của ID (A = Android, W = Windows)
-const appName=p=>{ p=String(p||''); if(/^draftsurvey/i.test(p)) return 'Draft Survey Pro'; if(/^sotay/i.test(p)) return 'Sổ tay hàng hải'; if(/^searoute/i.test(p)) return 'SeaRoute Planner'; if(/^opencpn/i.test(p)) return 'OpenCPN tiếng Việt'; if(/^navionics/i.test(p)) return 'Cài đặt Navionics'; if(/^maritime/i.test(p)) return 'Maritime English'; if(/^gpsportable/i.test(p)) return 'GPS Portable'; if(/^haidov2/i.test(p)) return 'Hải đồ V2'; if(/^(haido|android|windows|win|web)?$/i.test(p)) return 'Hải đồ VN'; return p; };
+const appName=p=>{ p=String(p||''); if(/^draftsurvey/i.test(p)) return 'Draft Survey Pro'; if(/^sotay/i.test(p)) return 'Sổ tay hàng hải'; if(/^searoute/i.test(p)) return 'SeaRoute Planner'; if(/^opencpn/i.test(p)) return 'OpenCPN tiếng Việt'; if(/^navionics/i.test(p)) return 'Cài đặt Navionics'; if(/^maritime/i.test(p)) return 'Maritime English'; if(/^gpsportable/i.test(p)) return 'GPS Portable'; if(/^haidov2/i.test(p)) return 'Hải đồ V2'; if(/^(haido|android|windows|win|web|play)?$/i.test(p)) return /^play$/i.test(p)?'Hải đồ VN (CH Play)':'Hải đồ VN'; return p; };
 const devName=id=>id&&id[0]==='W'?'💻 Windows':id&&id[0]==='A'?'📱 Android':'?';
 const loai=t=>'<span class="app">'+esc(appName(t.plat))+'</span><br>'+devName(t.name)+(t.ver?' · v'+esc(String(t.ver).replace(/^v/i,'')):'')+(oldVer(t)?' <span class="bad">(bản cũ)</span>':'');
 async function start(){ const s=await call('status'); $('login').classList.remove('hide');
-  if(!s.hasPw){ $('lmsg').textContent='Lần đầu: đặt mật khẩu quản lý (ít nhất 6 ký tự).'; $('pw').placeholder='Đặt mật khẩu mới'; window.first=true; }
-  else if(PW){ const r=await call('login'); if(r.ok) return show(); } }
-async function login(){ PW=$('pw').value; if(window.first){ const r=await call('setpw',{newpw:PW}); if(r.error) return alert(r.error); window.first=false; }
-  const r=await call('login'); if(r.error){ $('lmsg').textContent=r.error; return; } sessionStorage.setItem('pw',PW); show(); }
+  if(!s.hasPw){ $('lmsg').textContent='Lần đầu: đặt mật khẩu quản lý (ít nhất 6 ký tự). Cần khoá khởi tạo ADMIN_INIT_KEY.'; $('pw').placeholder='Đặt mật khẩu mới'; window.first=true; }
+  else if(TOK){ const r=await call('login'); if(r.ok) return show(); } }
+async function login(){ PW=$('pw').value; if(window.first){ const init=prompt('Nhập khoá khởi tạo (ADMIN_INIT_KEY):')||''; const r=await call('setpw',{newpw:PW,init}); if(r.error) return alert(r.error); window.first=false; }
+  TOK=''; const r=await call('login',{pw:PW}); PW=''; $('pw').value=''; if(r.error){ $('lmsg').textContent=r.error; return; } show(); }
 function show(){ $('login').classList.add('hide'); $('app').classList.remove('hide'); list(); loadDrv(); loadUpd(); loadPay(); }
 const APPS=[['haido','Hải đồ VN'],['draftsurvey','Draft Survey Pro'],['sotay','Sổ tay hàng hải'],['searoute','SeaRoute Planner'],['opencpn','OpenCPN tiếng Việt'],['navionics','Cài đặt Navionics'],['haidov2','Hải đồ V2'],['maritime','Maritime English'],['gpsportable','GPS Portable']];
 let PAYC={};
@@ -963,7 +1006,7 @@ async function transferLic(){ const f=$('tfrom').value.trim(), t=$('tto').value.
   const r=await call('transfer',{from:f,to:t,note:$('tnote').value}); if(r.error) return alert(r.error);
   $('tout').innerHTML='<p class="ok">Đã chuyển '+r.days+' ngày từ '+fid(r.from)+' sang '+fid(r.to)+' – hết hạn '+fmt(r.exp)+'. Máy cũ đã bị chặn.</p><p class="muted">Mã dài cho máy mới (chỉ cần khi máy không có mạng):</p><div class="out">'+r.code+'</div><button class="s" id="tcopy">Chép mã dài</button>';
   $('tcopy').onclick=()=>navigator.clipboard.writeText(r.code); $('tfrom').value=''; $('tto').value=''; $('tnote').value=''; list(); }
-async function chpw(){ const r=await call('chpw',{newpw:$('npw').value}); if(r.error) return alert(r.error); PW=$('npw').value; sessionStorage.setItem('pw',PW); $('npw').value=''; alert('Đã đổi mật khẩu'); }
+async function chpw(){ const r=await call('chpw',{newpw:$('npw').value}); if(r.error) return alert(r.error); $('npw').value=''; alert('Đã đổi mật khẩu'); }
 async function revoke(k){ if(!confirm('Thu hồi mã '+k+'?')) return; const r=await call('revoke',{key:k}); if(r.error) alert(r.error); list(); }
 async function endT(id,undo){ if(!confirm(undo?'Mở lại dùng thử cho máy '+fid(id)+'?':'END: chấm dứt dùng thử của máy '+fid(id)+' ngay bây giờ?')) return; const r=await call('endtrial',{id,undo:!!undo}); if(r.error) alert(r.error); list(); }
 let SHOWALL=false; async function list(){ const r=await call('list',{all:SHOWALL}); if(r.error){ $('lst').textContent=r.error; return; } const now=Date.now(); if(r.upd) UPD=r.upd;

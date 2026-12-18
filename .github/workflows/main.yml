@@ -13,7 +13,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
       - name: Lay hai do nen mac dinh tu Releases (neu co)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -23,10 +23,28 @@ jobs:
           gh release download basemap --repo "${{ github.repository }}" --pattern "*.mbtiles" --dir /tmp/basemap || echo "Chua co hai do nen mac dinh trong Releases (tag basemap)"
           f=$(ls /tmp/basemap/*.mbtiles 2>/dev/null | head -1)
           if [ -n "$f" ]; then cp "$f" app/src/main/assets/default.mbtiles; ls -la app/src/main/assets; fi
-      - name: Build
-        run: gradle assembleDebug --no-daemon
+      - name: Build APK ky bang khoa rieng (GitHub Secrets)
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          PLAY_KS_PASS: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/k.jks"; export PLAY_KS="$RUNNER_TEMP/k.jks"
+            gradle assembleRelease --no-daemon
+            rm -f "$PLAY_KS"
+            cp app/build/outputs/apk/release/app-release.apk out/HaiDoVN.apk
+          else
+            echo "::warning::Chua co khoa ky trong Secrets - chi build ban thu (debug), khong dung de phat hanh"
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk out/HaiDoVN-debug.apk
+          fi
+          ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: HaiDoMo-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: out/*.apk
           compression-level: 0

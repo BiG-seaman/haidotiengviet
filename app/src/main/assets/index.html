@@ -487,7 +487,7 @@ set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.29';
+const APP_VER='1.30';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -1448,6 +1448,15 @@ function cpaOf(a){ if(!fix||a.lat==null) return null; const k=Math.cos(fix.lat*D
   const vx=ts*Math.sin(tc)-os*Math.sin(oc), vy=ts*Math.cos(tc)-os*Math.cos(oc), v2=vx*vx+vy*vy;
   const t=v2<1e-6?0:-(rx*vx+ry*vy)/v2;
   return {cpa:Math.hypot(rx+vx*t,ry+vy*t), tcpa:t*60, range:Math.hypot(rx,ry), rel:Math.sqrt(v2)}; }
+/* ---- Chạy nền khi đi biển (Android): dịch vụ tiền cảnh giữ GPS/AIS; native gọi onBgTick mỗi giây khi tắt màn hình ---- */
+set.bg = set.bg!==false;
+function bgApplyJs(){ try{ if(NA&&NA.bgMode) NA.bgMode(!!set.bg); }catch(e){} }
+function setBg(on){ set.bg=!!on; saveSet(); bgApplyJs(); toast(on?'Đã bật chạy nền: GPS, AIS, cảnh báo vẫn chạy khi tắt màn hình':'Đã tắt chạy nền'); }
+let bgTickN=0;
+window.onBgTick=function(){ bgTickN++;
+  try{ if(apTimer&&Date.now()-apLastT>900) apSend(); }catch(e){}
+  if(bgTickN%2===0){ try{ checkSysAlarms(); }catch(e){} }
+  if(bgTickN%3===0){ try{ if(ais.size) checkCpa(); }catch(e){} } };
 function checkCpa(){ const now=Date.now(), seen=new Set();
   const AO=set.aiso; for(const [id,a] of ais){ a.risk=false; if(a.aton||now-a.t>Math.max(0.5,AO.lostMin)*60000) continue; const c=cpaOf(a); if(!c) continue;
     if(AO.rangeOn&&c.range>AO.rangeNm) continue; if(AO.ignAnch&&((a.sog!=null&&a.sog<AO.anchKn)||a.nav===1||a.nav===5)) continue;
@@ -1837,7 +1846,8 @@ function monDraw(){ const b=$('monbox'); if(!b) return; const nm={}; set.conns.f
 const nmeaCs=s=>{ let c=0; for(let i=0;i<s.length;i++) c^=s.charCodeAt(i); return '$'+s+'*'+c.toString(16).toUpperCase().padStart(2,'0')+'\r\n'; };
 const nmeaFmtLL=(v,lat)=>{ const a=Math.abs(v); let d=Math.floor(a), m=(a-d)*60; if(m>=59.99995){ m=0; d++; } return (lat?String(d).padStart(2,'0'):String(d).padStart(3,'0'))+m.toFixed(4).padStart(7,'0')+','+(lat?(v>=0?'N':'S'):(v>=0?'E':'W')); };
 function apSchedule(){ clearInterval(apTimer); if(set.conns.some(c=>c.on&&c.out)) apTimer=setInterval(apSend,1000); }
-function apSend(){ const outs=set.conns.filter(c=>c.on&&c.out); if(!outs.length||!NA||!NA.connSend) return; let txt='';
+let apLastT=0;
+function apSend(){ apLastT=Date.now(); const outs=set.conns.filter(c=>c.on&&c.out); if(!outs.length||!NA||!NA.connSend) return; let txt='';
   if(fix&&fresh(fix.t,10000)){ const d=new Date(fix.t), p=x=>String(x).padStart(2,'0'), hms=p(d.getUTCHours())+p(d.getUTCMinutes())+p(d.getUTCSeconds())+'.00', dmy=p(d.getUTCDate())+p(d.getUTCMonth()+1)+String(d.getUTCFullYear()).slice(2);
     txt+=nmeaCs(`GPRMC,${hms},A,${nmeaFmtLL(fix.lat,1)},${nmeaFmtLL(fix.lon,0)},${(fix.sog||0).toFixed(1)},${fix.cog!=null?fix.cog.toFixed(1):''},${dmy},,,A`);
     if(nav){ const t=nav.pts[nav.idx], from=nav.from||fix, x=distNm(from,t)>0.01?xteNm(from,t,fix):0, ax=Math.abs(x).toFixed(3), dir=x>0?'L':'R';   // lệch phải → lái sang trái
@@ -2239,6 +2249,7 @@ function showSettings(){ const sf=(f,d)=>{ try{ const v=f(); return v==null?d:v;
   <h3 style="margin-top:14px">Quản lý &amp; Thiết bị</h3>
   <div class="set-row" onclick="showBoatSettings()"><div class="ic">🚤</div><div class="g"><b>Cài đặt tàu</b><small>${esc(boatSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showAis()"><div class="ic">📡</div><div class="g"><b>Cảm biến &amp; Kết nối</b><small>${esc(String(aisStatus||''))} · ${ais.size} tàu AIS</small></div><span class="ch">›</span></div>
+  ${NA&&NA.bgMode?`<div class="set-row"><div class="ic">🌙</div><div class="g"><b>Chạy nền khi tắt màn hình</b><small>Giữ GPS, AIS, cảnh báo neo/CPA và lệnh máy lái khi tắt màn hình (có thông báo nhỏ trên thanh trạng thái)</small></div>${tgHtml(set.bg!==false,'setBg(this.checked)')}</div>`:''}
   <div class="set-row" onclick="showCompassCal(showSettings)"><div class="ic">🧭</div><div class="g"><b>Hiệu chỉnh la bàn</b><small>${esc(sf(calSub,''))}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showAlarms()"><div class="ic">⚠</div><div class="g"><b>Báo động &amp; Cảnh báo${nAlm?`<span class="badge">${nAlm}</span>`:''}</b><small>${esc(almSub)}</small></div><span class="ch">›</span></div>
   <div class="set-row" onclick="showGpx()"><div class="ic">⇅</div><div class="g"><b>Nhập / Xuất GPX</b><small>${esc(gpxSub)}</small></div><span class="ch">›</span></div>
@@ -2372,6 +2383,10 @@ function playSync(){licSt.ok=PlayGate.ok();licSt.type=PlayGate.active()?"paid":"
   const L0=document.getElementById("lock");if(L0){L0.style.display="none";L0.classList.remove("on");}
   try{if(typeof updLicStatus==="function")updLicStatus();}catch(e){}}
 function playLicInit(){licSt.id="PLAY";playSync();
+  // dùng thử 15 ngày tính theo ID máy trên máy chủ: gỡ app cài lại không được dùng thử lại từ đầu
+  (async()=>{ try{ const id=await machineId(); licSt.id=id; const j=await licPost('/trial',{id,plat:'play',ver:APP_VER});
+    if(j&&j.ended&&PlayStore.setTrialStart) PlayStore.setTrialStart(1);
+    else if(j&&+j.first>0&&PlayStore.setTrialStart) PlayStore.setTrialStart(+j.first); }catch(e){} })();
   licSync=async function(){PlayStore.refresh();};
   licWarn=function(){};
   licEval=async function(){playSync();};
@@ -2428,6 +2443,7 @@ if(anchor) redraw();
 if(!NA && navigator.geolocation) navigator.geolocation.watchPosition(p=>window.onGps(p.coords.latitude,p.coords.longitude,p.coords.speed==null?-1:p.coords.speed,p.coords.heading==null?-1:p.coords.heading,p.coords.accuracy,p.timestamp),()=>{}, {enableHighAccuracy:true});
 if(NA) NA.ready();
 try{ sensApply(); }catch(e){}
+try{ bgApplyJs(); }catch(e){}
 setTimeout(connsBoot,1500);   // bật lại các kết nối thiết bị đã lưu
 </script>
 </body>

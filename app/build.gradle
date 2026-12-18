@@ -4,29 +4,23 @@ plugins {
 
 android {
     namespace 'vn.haido.mo'
-    // Bản CH Play (workflow play.yml) truyền -Pplay=true -PplaySdk=36 -PvCode=…
-    compileSdk((project.findProperty('playSdk') ?: '34') as int)
+    // Android 16 (API 36) cho cả APK lẫn bản CH Play; bản CH Play truyền thêm -Pplay=true -PvCode=…
+    compileSdk((project.findProperty('playSdk') ?: '36') as int)
 
     defaultConfig {
         applicationId(project.findProperty('appId') ?: 'vn.haido.mo')
         minSdk 24
-        targetSdk((project.findProperty('playSdk') ?: '34') as int)
-        versionCode((project.findProperty('vCode') ?: '30') as int)
-        versionName '1.29'
+        targetSdk((project.findProperty('playSdk') ?: '36') as int)
+        versionCode((project.findProperty('vCode') ?: '31') as int)
+        versionName '1.30'
         // true = bản CH Play (dùng thử 15 ngày + gói năm Google Play Billing thay cho mã bản quyền)
         buildConfigField 'boolean', 'PLAY', ((project.findProperty('play') ?: 'false') == 'true').toString()
     }
     buildFeatures { buildConfig true }
 
-    // Dùng một khoá ký cố định để các bản build sau cài đè được lên bản trước (không mất dữ liệu)
+    // Khoá ký riêng (lấy từ GitHub Secrets, không nằm trong mã nguồn) cho cả APK phát hành và bản CH Play.
+    // Không còn dùng debug.keystore công khai: không ai khác ký được APK cài đè lên máy người dùng.
     signingConfigs {
-        debug {
-            storeFile file('debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
-        }
-        // khoá tải lên CH Play: chỉ có khi chạy workflow play.yml (lấy từ GitHub Secrets)
         if (System.getenv('PLAY_KS')) {
             play {
                 storeFile file(System.getenv('PLAY_KS'))
@@ -38,7 +32,6 @@ android {
     }
 
     buildTypes {
-        debug { signingConfig signingConfigs.debug }
         release {
             minifyEnabled false
             if (System.getenv('PLAY_KS')) signingConfig signingConfigs.play

@@ -158,6 +158,13 @@ public class PlayStore {
 
     @JavascriptInterface public String status() { return statusJson(); }
 
+    /** Ngày bắt đầu dùng thử theo máy chủ bản quyền (theo ID máy): gỡ cài đặt / xoá dữ liệu không làm mới được 15 ngày.
+     *  Chỉ nhận ngày SỚM hơn ngày đang lưu, không bao giờ kéo dài dùng thử. */
+    @JavascriptInterface public void setTrialStart(double ms) {
+        long v = (long) ms, cur = sp.getLong("trialStart", System.currentTimeMillis());
+        if (v > 0 && v < cur) { sp.edit().putLong("trialStart", v).apply(); notifyJs(null); }
+    }
+
     @JavascriptInterface public void refresh() {
         act.runOnUiThread(() -> { if (client.isReady()) { queryPurchases(); queryDetails(); } else connect(); });
     }

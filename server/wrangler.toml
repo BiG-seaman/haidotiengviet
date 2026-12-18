@@ -1,0 +1,16 @@
+# Máy chủ bản quyền Hải đồ VN – triển khai bằng workflow .github/workflows/deploy-worker.yml
+name = "haido-license"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+# giữ nguyên các biến đặt trên trang Cloudflare (biến bí mật CYD_KEY, ADMIN_INIT_KEY… không bị xoá khi triển khai)
+keep_vars = true
+
+[[kv_namespaces]]
+binding = "LIC"
+id = "c9e17064aa94454e92f127e99e390b76"
+
+[[d1_databases]]
+binding = "PAYDB"
+database_name = "cyd-pay"
+database_id = "949169b0-abd7-4949-906d-662d960f0a70"

@@ -59,6 +59,28 @@ public class MainActivity extends Activity implements LocationListener {
     WebView web;
     PhoneSensors psens;
     PlayStore playStore;
+    // ---- chạy nền khi đi biển ----
+    boolean bgWanted = false, resumed = false;
+    final Runnable bgTick = new Runnable() {
+        @Override public void run() {
+            // khi màn hình tắt / app ở nền, trình duyệt giảm nhịp hẹn giờ của JS: nhịp này giữ cảnh báo + máy lái chạy đều
+            if (!resumed && NavService.running) js("window.onBgTick&&onBgTick()");
+            ui.postDelayed(this, 1000);
+        }
+    };
+    final android.content.BroadcastReceiver stopRx = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { bgWanted = false; finishAndRemoveTask(); }
+    };
+
+    boolean hasLoc() {
+        return android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    void bgApply() {
+        if (bgWanted && hasLoc()) { if (!NavService.running) NavService.start(this); }
+        else if (NavService.running) NavService.stop(this);
+    }
     LocationManager lm;
     boolean gpsOn = false;
     final Handler ui = new Handler(Looper.getMainLooper());
@@ -153,6 +175,12 @@ public class MainActivity extends Activity implements LocationListener {
         web.loadUrl("https://" + HOST + "/index.html");
 
         psens = new PhoneSensors(this, this::js);
+        bgWanted = getSharedPreferences("nav", MODE_PRIVATE).getBoolean("bg", true);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(stopRx, new android.content.IntentFilter(NavService.ACT_STOP), Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(stopRx, new android.content.IntentFilter(NavService.ACT_STOP));
+        } catch (Exception ignored) {}
+        ui.postDelayed(bgTick, 1000);
         // Android 16 (targetSdk 36) dùng "quay lại dự đoán": onBackPressed không còn được gọi
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -167,7 +195,7 @@ public class MainActivity extends Activity implements LocationListener {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == REQ_LOC) {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { startGps(); bgApply(); }
             else toast("Chưa cấp quyền vị trí – không hiển thị được vị trí tàu");
         }
     }
@@ -203,6 +231,8 @@ public class MainActivity extends Activity implements LocationListener {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        bgApply();
         if (psens != null) psens.resume();
         if (playStore != null) playStore.onResume();
         if (!gpsOn && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
@@ -210,6 +240,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     @Override
     protected void onPause() {
+        resumed = false;
         if (psens != null) psens.pause();
         super.onPause();
     }
@@ -218,6 +249,9 @@ public class MainActivity extends Activity implements LocationListener {
     protected void onDestroy() {
         if (psens != null) psens.stop();
         if (playStore != null) playStore.destroy();
+        ui.removeCallbacks(bgTick);
+        try { unregisterReceiver(stopRx); } catch (Exception ignored) {}
+        NavService.stop(this);
         try { if (lm != null) lm.removeUpdates(this); } catch (Exception ignored) {}
         try { if (lm != null && gnssCb != null) lm.unregisterGnssStatusCallback(gnssCb); } catch (Exception ignored) {}
         alarmOn = false;
@@ -978,6 +1012,20 @@ public class MainActivity extends Activity implements LocationListener {
             d.mkdirs();
             return new File(d, key.replaceAll("[^a-zA-Z0-9_]", "_") + ".json");
         }
+
+        /** Bật/tắt chạy nền khi đi biển (lưu lại cho lần mở sau). */
+        @JavascriptInterface public void bgMode(final boolean on) {
+            ui.post(() -> {
+                bgWanted = on;
+                getSharedPreferences("nav", MODE_PRIVATE).edit().putBoolean("bg", on).apply();
+                if (on && android.os.Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 21); } catch (Exception ignored) {}
+                }
+                bgApply();
+            });
+        }
+        @JavascriptInterface public boolean bgOn() { return NavService.running; }
 
         @JavascriptInterface public void sensorStart() { ui.post(() -> { if (psens != null) psens.start(); }); }
         @JavascriptInterface public void sensorStop() { ui.post(() -> { if (psens != null) psens.stop(); }); }
