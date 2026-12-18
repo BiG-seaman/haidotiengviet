@@ -1,7 +1,7 @@
 # Máy chủ bản quyền Hải đồ VN – triển khai bằng workflow .github/workflows/deploy-worker.yml
 name = "haido-license"
 main = "worker.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-11-17"
 workers_dev = true
 # giữ nguyên các biến đặt trên trang Cloudflare (biến bí mật CYD_KEY, ADMIN_INIT_KEY… không bị xoá khi triển khai)
 keep_vars = true
