@@ -151,6 +151,11 @@ public class MainActivity extends Activity implements LocationListener {
         web.loadUrl("https://" + HOST + "/index.html");
 
         psens = new PhoneSensors(this, this::js);
+        // Android 16 (targetSdk 36) dùng "quay lại dự đoán": onBackPressed không còn được gọi
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
         else requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
@@ -222,7 +227,10 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     @Override
-    public void onBackPressed() {
+    public void onBackPressed() { handleBack(); }
+
+    void handleBack() {
+        if (web == null) { finish(); return; }
         web.evaluateJavascript("window.onBack?window.onBack():false", v -> { if (!"true".equals(v)) finish(); });
     }
 

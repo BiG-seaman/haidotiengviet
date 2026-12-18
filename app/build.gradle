@@ -4,13 +4,14 @@ plugins {
 
 android {
     namespace 'vn.haido.mo'
-    compileSdk 34
+    // Bản CH Play (workflow play.yml) truyền -PplaySdk=36 -PappId=vn.haido.mo1 -PvCode=…
+    compileSdk((project.findProperty('playSdk') ?: '34') as int)
 
     defaultConfig {
-        applicationId 'vn.haido.mo'
+        applicationId(project.findProperty('appId') ?: 'vn.haido.mo')
         minSdk 24
-        targetSdk 34
-        versionCode 29
+        targetSdk((project.findProperty('playSdk') ?: '34') as int)
+        versionCode((project.findProperty('vCode') ?: '29') as int)
         versionName '1.28'
     }
 
@@ -22,10 +23,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // khoá tải lên CH Play: chỉ có khi chạy workflow play.yml (lấy từ GitHub Secrets)
+        if (System.getenv('PLAY_KS')) {
+            play {
+                storeFile file(System.getenv('PLAY_KS'))
+                storePassword System.getenv('PLAY_KS_PASS')
+                keyAlias System.getenv('PLAY_KEY_ALIAS')
+                keyPassword System.getenv('PLAY_KEY_PASS') ?: System.getenv('PLAY_KS_PASS')
+            }
+        }
     }
 
     buildTypes {
         debug { signingConfig signingConfigs.debug }
+        release {
+            minifyEnabled false
+            if (System.getenv('PLAY_KS')) signingConfig signingConfigs.play
+        }
     }
 
     compileOptions {

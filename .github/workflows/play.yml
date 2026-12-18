@@ -1,0 +1,73 @@
+name: Build CH Play (AAB vn.haido.mo1)
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode cho CH Play (để trống = versionCode trong app/build.gradle + 1000)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Chỉ thử build (không ký) để kiểm tra'
+        type: boolean
+        default: false
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiem tra khoa ky CH Play (GitHub Secrets)
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.PLAY_KEY_ALIAS }}
+        shell: bash
+        run: |
+          miss=""
+          [ -z "$KS" ] && miss="$miss PLAY_KEYSTORE_BASE64"
+          [ -z "$KSP" ] && miss="$miss PLAY_KEYSTORE_PASSWORD"
+          [ -z "$KA" ] && miss="$miss PLAY_KEY_ALIAS"
+          if [ -n "$miss" ] && [ "${{ github.event.inputs.dry_run }}" = "true" ]; then echo "Thu build khong ky"; exit 0; fi
+          if [ -n "$miss" ]; then echo "::error::Chua co Secrets:$miss (Settings > Secrets and variables > Actions)"; exit 1; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Nang Android Gradle Plugin de build API 36 (chi trong ban CH Play)
+        shell: bash
+        run: |
+          sed -i "s/id 'com.android.application' version '[0-9.]*'/id 'com.android.application' version '8.11.1'/" build.gradle
+          cat build.gradle
+      - name: Lay hai do nen mac dinh tu Releases (neu co)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mkdir -p /tmp/basemap
+          gh release download basemap --repo "${{ github.repository }}" --pattern "*.mbtiles" --dir /tmp/basemap || echo "Chua co hai do nen mac dinh"
+          f=$(ls /tmp/basemap/*.mbtiles 2>/dev/null | head -1)
+          if [ -n "$f" ]; then cp "$f" app/src/main/assets/default.mbtiles; fi
+      - name: Build AAB da ky
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_BASE64 }}
+          PLAY_KS_PASS: ${{ secrets.PLAY_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASSWORD }}
+          VC_IN: ${{ github.event.inputs.version_code }}
+        shell: bash
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"; export PLAY_KS="$RUNNER_TEMP/upload.jks"; fi
+          base=$(grep -oP "vCode'\) \?: '\K[0-9]+" app/build.gradle)
+          VC="${VC_IN:-$((base + 1000))}"
+          echo "versionCode = $VC"
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          gradle bundleRelease --no-daemon -PappId=vn.haido.mo1 -PplaySdk=36 -PvCode=$VC
+          [ -n "$PLAY_KS" ] && rm -f "$PLAY_KS"; true
+          ls -la app/build/outputs/bundle/release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HaiDoVN-CHPlay-aab-vc${{ env.VC }}
+          path: app/build/outputs/bundle/release/*.aab
+          compression-level: 0
