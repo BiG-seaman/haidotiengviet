@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'vn.haido.mo'
-    // Bản CH Play (workflow play.yml) truyền -PplaySdk=36 -PappId=vn.haido.mo1 -PvCode=…
+    // Bản CH Play (workflow play.yml) truyền -Pplay=true -PplaySdk=36 -PvCode=…
     compileSdk((project.findProperty('playSdk') ?: '34') as int)
 
     defaultConfig {
@@ -13,7 +13,10 @@ android {
         targetSdk((project.findProperty('playSdk') ?: '34') as int)
         versionCode((project.findProperty('vCode') ?: '29') as int)
         versionName '1.28'
+        // true = bản CH Play (dùng thử 15 ngày + gói năm Google Play Billing thay cho mã bản quyền)
+        buildConfigField 'boolean', 'PLAY', ((project.findProperty('play') ?: 'false') == 'true').toString()
     }
+    buildFeatures { buildConfig true }
 
     // Dùng một khoá ký cố định để các bản build sau cài đè được lên bản trước (không mất dữ liệu)
     signingConfigs {
@@ -28,7 +31,7 @@ android {
             play {
                 storeFile file(System.getenv('PLAY_KS'))
                 storePassword System.getenv('PLAY_KS_PASS')
-                keyAlias System.getenv('PLAY_KEY_ALIAS')
+                keyAlias(System.getenv('PLAY_KEY_ALIAS') ?: 'upload')
                 keyPassword System.getenv('PLAY_KEY_PASS') ?: System.getenv('PLAY_KS_PASS')
             }
         }
@@ -54,6 +57,8 @@ android {
 }
 
 dependencies {
+    // Google Play Billing: chỉ dùng trong bản CH Play (BuildConfig.PLAY)
+    implementation 'com.android.billingclient:billing:8.3.0'
     // cổng COM qua cáp USB OTG (CP210x, CH340, PL2303, FTDI, CDC-ACM…)
     implementation 'com.github.mik3y:usb-serial-for-android:3.8.0'
 }

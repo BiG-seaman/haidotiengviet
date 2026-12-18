@@ -148,6 +148,7 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
+        if (BuildConfig.PLAY) web.addJavascriptInterface(new PlayStore(this, web), "PlayStore");
         web.loadUrl("https://" + HOST + "/index.html");
 
         psens = new PhoneSensors(this, this::js);

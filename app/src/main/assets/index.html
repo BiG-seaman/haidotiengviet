@@ -248,6 +248,64 @@ table.w td:first-child,table.w th:first-child{text-align:left}
 <div id="lock"><div class="card"><h2>🔑 Hải đồ VN</h2><p id="lockmsg">Đang kiểm tra bản quyền…</p></div></div>
 <div id="dlbox"></div>
 <div id="toast"></div>
+<script>/* Ban CH Play – dung thu 15 ngay, sau do dang ky goi nam qua Google Play.
+   Chi hoat dong khi trang chay trong app co doi tuong window.PlayStore (ban CH Play). */
+(function () {
+  var P = window.PlayStore;
+  window.IS_PLAY = !!P;
+  if (!P) return;
+  var DAY = 86400000, st = {};
+  try { st = JSON.parse(P.status()); } catch (e) {}
+  function left() { return (st.trialStart || Date.now()) + (st.trialDays || 15) * DAY - Date.now(); }
+  window.PlayGate = {
+    ok: function () { return !!st.active || left() > 0; },
+    active: function () { return !!st.active; },
+    daysLeft: function () { return Math.max(0, Math.ceil(left() / DAY)); },
+    subscribe: function () { P.subscribe(); },
+    manage: function () { P.manage(); },
+    status: function () { return st; }
+  };
+  var css = document.createElement('style');
+  css.textContent =
+    '#playgate{position:fixed;inset:0;z-index:2147483647;background:rgba(10,30,50,.94);display:none;align-items:center;justify-content:center;font-family:system-ui,Roboto,Arial,sans-serif}' +
+    '#playgate .pg{background:#fff;color:#123;border-radius:14px;max-width:420px;width:88%;padding:22px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.4)}' +
+    '#playgate h2{margin:0 0 10px;font-size:20px}#playgate p{margin:8px 0;font-size:15px;line-height:1.45}' +
+    '#playgate button{margin-top:14px;width:100%;padding:13px;font-size:16px;border:0;border-radius:10px;background:#1677c9;color:#fff;font-weight:600}' +
+    '#playgate .sec{background:#e8eef5;color:#123}#playgate .msg{color:#b33;min-height:1.2em;font-size:14px}' +
+    '#playbadge{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:2147483646;background:rgba(18,58,94,.92);color:#fff;font:13px system-ui,sans-serif;padding:6px 12px;border-radius:16px;display:none}';
+  function name() { return (document.title || 'Ứng dụng').replace(/\s*[-–|].*$/, ''); }
+  function build() {
+    if (document.getElementById('playgate')) return;
+    document.head.appendChild(css);
+    var d = document.createElement('div'); d.id = 'playgate';
+    d.innerHTML = '<div class="pg"><h2>⏳ Hết thời gian dùng thử</h2>' +
+      '<p>Bạn đã dùng thử <b>' + name() + '</b> miễn phí ' + (st.trialDays || 15) + ' ngày.</p>' +
+      '<p>Đăng ký <b>gói năm</b> qua Google Play để tiếp tục sử dụng đầy đủ tính năng.</p>' +
+      '<p id="pgprice"></p><div class="msg" id="pgmsg"></div>' +
+      '<button id="pgbuy">Đăng ký gói năm</button><button class="sec" id="pgre">Tôi đã đăng ký – kiểm tra lại</button></div>';
+    document.body.appendChild(d);
+    var b = document.createElement('div'); b.id = 'playbadge'; document.body.appendChild(b);
+    document.getElementById('pgbuy').onclick = function () { P.subscribe(); };
+    document.getElementById('pgre').onclick = function () { document.getElementById('pgmsg').textContent = 'Đang kiểm tra…'; P.refresh(); };
+    b.onclick = function () { b.style.display = 'none'; };
+    render('');
+  }
+  function render(msg) {
+    var g = document.getElementById('playgate'); if (!g) return;
+    g.style.display = PlayGate.ok() ? 'none' : 'flex';
+    var pr = document.getElementById('pgprice'); if (pr) pr.textContent = st.price ? ('Giá: ' + st.price + ' / năm') : '';
+    var m = document.getElementById('pgmsg'); if (m) m.textContent = msg || '';
+    var b = document.getElementById('playbadge');
+    if (b && !st.active && PlayGate.ok() && !b.dataset.shown) {
+      b.dataset.shown = 1; b.textContent = 'Dùng thử miễn phí – còn ' + PlayGate.daysLeft() + ' ngày';
+      b.style.display = 'block'; setTimeout(function () { b.style.display = 'none'; }, 6000);
+    }
+  }
+  window.onPlayStatus = function (s, msg) { if (s) st = s; render(msg); if (window.onPlayChange) try { window.onPlayChange(st); } catch (e) {} };
+  if (document.body) build(); else document.addEventListener('DOMContentLoaded', build);
+  setInterval(function () { render(''); }, 60000);
+})();
+</script>
 <script>
 /* Mua bản quyền bằng mã QR ngân hàng – dùng chung cho các app của Mr Công (Draft Survey Pro, Sổ tay hàng hải…)
    Máy chủ haido-license: /pay/prices, /pay/order, /pay/status. Khách quét QR chuyển khoản, SePay báo về máy chủ,
@@ -2304,7 +2362,27 @@ setInterval(()=>{ if(!licSt.ready) return; if(licSt.ok&&licSt.exp<=licNow()) lic
   if(Date.now()>(lic.seen||0)){ lic.seen=Date.now(); if(Date.now()-(lic.savedT||0)>600000){ lic.savedT=Date.now(); store.save('lic',lic); } }
   if(Date.now()-licSyncT>3600000) licSync(false); },30000);
 window.addEventListener('online',()=>{ licSync(false); });
-licInit();
+/* ===== Ban CH Play: thay he thong ma ban quyen bang dung thu 15 ngay + goi nam Google Play ===== */
+function playSync(){licSt.ok=PlayGate.ok();licSt.type=PlayGate.active()?"paid":"trial";
+  licSt.exp=PlayGate.active()?Date.now()+365*86400000:(PlayGate.status().trialStart||Date.now())+15*86400000;licSt.ready=true;
+  const L0=document.getElementById("lock");if(L0){L0.style.display="none";L0.classList.remove("on");}
+  try{if(typeof updLicStatus==="function")updLicStatus();}catch(e){}}
+function playLicInit(){licSt.id="PLAY";playSync();
+  licSync=async function(){PlayStore.refresh();};
+  licWarn=function(){};
+  licEval=async function(){playSync();};
+  licEnter=async function(){};
+  licCheck=async function(){PlayStore.refresh();};
+  showLock=function(){playSync();if(window.onPlayStatus)onPlayStatus(null,"");};
+  if(typeof licGate==="function")licGate=function(){playSync();if(licSt.ok)return true;showLock();return false;};
+  showLicense=function(){const a=PlayGate.active(),d=PlayGate.daysLeft(),pr=PlayGate.status().price;
+    openPanel('Bản quyền',`<div class="info"><p style="font-size:18px">${a?"✅ Đã đăng ký gói năm (Google Play)":(d>0?"⏳ Đang dùng thử miễn phí – còn "+d+" ngày":"⛔ Đã hết thời gian dùng thử")}</p>
+      <p>Sau ${PlayGate.status().trialDays||15} ngày dùng thử, đăng ký gói năm qua Google Play để tiếp tục sử dụng${pr?" ("+pr+" / năm)":""}.</p>
+      <div class="grid">${a?'<button class="b" onclick="PlayGate.manage()">Quản lý gói đăng ký</button>':'<button class="b p" onclick="PlayGate.subscribe()">Đăng ký gói năm</button>'}<button class="b" onclick="PlayStore.refresh()">↻ Kiểm tra lại</button></div></div>`,showSettings);};
+  window.onPlayChange=function(){playSync();};
+  setInterval(playSync,60000);}
+
+if(window.IS_PLAY)playLicInit();else licInit();
 
 /* ================= Thông báo có phiên bản mới =================
    Máy chủ bản quyền trả về j.upd = {ver,url,note,msg} khi máy đang dùng bản cũ hơn bản anh khai ở trang quản lý. */
