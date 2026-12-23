@@ -1560,7 +1560,7 @@ function showLayers(){ let h=`<label class="sw"><input type="checkbox" ${set.osm
   h+=`<div class="grid"><button class="b p" onclick="pickChart()">＋ Chèn hải đồ</button></div><p class="note">Chọn nhiều tệp: trong trình chọn tệp, nhấn giữ một tệp rồi chạm thêm các tệp khác, sau đó bấm Chọn/Mở. Các dạng hải đồ chèn được: <b>MBTiles</b> (.mbtiles, ảnh PNG/JPG/WebP), <b>KAP/BSB</b> (.kap – hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (.sqlitedb – RMaps, OsmAnd). ${PC?'Trên máy tính, tệp được dùng ngay tại chỗ (không chép); đừng di chuyển hay xoá tệp gốc. Giữ phím Ctrl để chọn nhiều tệp. Nút Xoá chỉ gỡ khỏi danh sách, không xoá tệp.':'Tệp được chép vào bộ nhớ riêng của app; sau khi chèn xong có thể xoá tệp gốc.'}</p>`;
   openPanel('Hải đồ',h); drvLoadCats(); }
 /* ---- Kho hải đồ trên Google Drive (thư mục gán ở trang quản lý của máy chủ bản quyền) ---- */
-let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'}];
+let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'},{key:'auphi',name:'Hải đồ Âu + Phi'}];
 let drvBusy=false;
 function drvCatsHtml(){ return drvCats.map(c=>`<button class="b p" onclick="drvOpen(${jsa(c.key)})">⬇ ${esc(c.name)}</button>`).join(''); }
 async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }

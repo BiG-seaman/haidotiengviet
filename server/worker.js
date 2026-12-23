@@ -624,7 +624,7 @@ async function api(req, env, path) {
   return json({ error: "Không có" }, 404);
 }
 
-const DRIVE_CATS = [{ key: "noidia", name: "Hải đồ nội địa" }, { key: "dna", name: "Hải đồ Đông Nam Á" }, { key: "chaua", name: "Hải đồ châu Á" }];
+const DRIVE_CATS = [{ key: "noidia", name: "Hải đồ nội địa" }, { key: "dna", name: "Hải đồ Đông Nam Á" }, { key: "chaua", name: "Hải đồ châu Á" }, { key: "auphi", name: "Hải đồ Âu + Phi" }];
 async function driveCfg(env) {
   const c = await env.LIC.get("cfg:drive", "json") || {};
   for (const d of DRIVE_CATS) c[d.key] = c[d.key] || { name: d.name, folder: "" };
@@ -988,7 +988,7 @@ async function saveUpd(){ const set={}; APPS.forEach(([k])=>{ set[k]={note:$('un
 const verCmp=(a,b)=>{ const x=String(a||'').replace(/^v/i,'').split(/[^0-9]+/).filter(Boolean).map(Number),y=String(b||'').replace(/^v/i,'').split(/[^0-9]+/).filter(Boolean).map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; };
 const appKey=p=>/^gpsportable/i.test(p||'')?'gpsportable':/^maritime/i.test(p||'')?'maritime':/^haidov2/i.test(p||'')?'haidov2':/^draftsurvey/i.test(p||'')?'draftsurvey':/^sotay/i.test(p||'')?'sotay':/^searoute/i.test(p||'')?'searoute':/^opencpn/i.test(p||'')?'opencpn':/^navionics/i.test(p||'')?'navionics':'haido';
 const oldVer=t=>{ const c=UPD[appKey(t.plat)]; if(!c||!t.ver) return false; const d=c[t.name&&t.name[0]==='W'?'windows':'android']; return d&&d.ver&&verCmp(d.ver,t.ver)>0; };
-const CATS=[['noidia','Hải đồ nội địa'],['dna','Hải đồ Đông Nam Á'],['chaua','Hải đồ châu Á']];
+const CATS=[['noidia','Hải đồ nội địa'],['dna','Hải đồ Đông Nam Á'],['chaua','Hải đồ châu Á'],['auphi','Hải đồ Âu + Phi']];
 async function loadDrv(test){ const r=await call('drivecfg',{test:!!test}); if(r.error) return alert(r.error);
   $('drv').innerHTML=CATS.map(([k])=>{ const c=r.cfg[k]||{}; return '<div class="row"><input id="dn_'+k+'" value="'+esc(c.name)+'" style="flex:0 1 200px"><input id="df_'+k+'" placeholder="Link thư mục Google Drive" value="'+(c.folder?'https://drive.google.com/drive/folders/'+c.folder:'')+'"></div>'+(test&&c.folder?'<p class="'+(c.err?'bad':'ok')+'" style="margin:0 0 8px">'+(c.err?esc(c.err):'Thấy '+c.files+' tệp hải đồ')+'</p>':''); }).join(''); }
 async function saveDrv(){ const set={}; CATS.forEach(([k])=>set[k]={name:$('dn_'+k).value,folder:$('df_'+k).value}); const r=await call('drivecfg',{set,test:true}); if(r.error) return alert(r.error); await loadDrv(true); }
