@@ -7,6 +7,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b2233;color:#eaf2f7;font:15px/1.35 system-ui,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+button,input,select{font-family:inherit}
 canvas#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;background:#a9cbe0}
 body.night canvas#map{filter:brightness(.45) sepia(.5) hue-rotate(-30deg)}
 body.night #popup{background:#122533;color:#e6d5c3;border:1px solid #2c4a5e}
@@ -15,31 +16,40 @@ body.night #popup button{color:#f0dec8;border-top-color:#223a4b}
 body.night #attr{color:#8fa6b5;background:rgba(10,20,28,.75)}
 body.night #notice{background:#2d2208;color:#f5d58a;border-left-color:#c88a00}
 body.night #notice .x{color:#e0b860}
-#top{position:absolute;top:0;left:0;right:0;background:rgba(8,28,44,.9);padding:6px 10px;display:flex;flex-direction:column;gap:4px;z-index:5}
-#top .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
-#top .l{font-size:11px;color:#8fb3c9;margin-right:4px}
-#mainrow{width:100%;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
-#mainrow .mgrp{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
-#top .pos{font-size:13px;font-variant-numeric:tabular-nums;color:#cfe3ef;margin-left:auto;display:flex;align-items:center;gap:7px;align-self:center}
-#top .pos .ll{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;font-size:13.5px}
-#top .pos .l{margin:0;text-align:right;line-height:1.15;font-size:10.5px}
-#shiprow{width:100%;display:none;border-top:1px solid rgba(143,179,201,.22);padding-top:4px;gap:4px 16px;flex-wrap:wrap;align-items:baseline}
-#shiprow .v{font-size:19px}
-#bhdg .v{color:#7dd3fc}
-#brot .v.stbd{color:#4ade80}
-#brot .v.port{color:#fb7185}
-#bdep .v{color:#5eead4}
-@media (max-width:440px){
-  #top{padding:5px 8px}
-  #top .v{font-size:18px}
-  #shiprow .v{font-size:17px}
-  #mainrow,#mainrow .mgrp{gap:2px 8px}
-  #top .pos .ll{font-size:12.5px}
+#top{position:absolute;top:0;left:0;right:0;background:#0b2131;padding:6px 12px 7px;display:flex;flex-direction:column;gap:5px;z-index:5}
+.cells{display:flex;gap:6px 18px;align-items:flex-end}
+.cells .c{flex:1 1 0;min-width:0;white-space:nowrap}
+.cells .l{display:block;font-size:11px;line-height:1.3;color:#8fb3c9}
+.cells .v{font-size:23px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums}
+.cells i{font-style:normal;font-size:12px;color:#a9c4d4;margin-left:2px}
+#top .pos{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#cfe3ef;font-variant-numeric:tabular-nums;white-space:nowrap}
+#srctag{color:#8fb3c9;overflow:hidden;text-overflow:ellipsis}
+#pos span+span{margin-left:8px}
+#brot .v.stbd{color:#4ade80}#brot .v.port{color:#fb7185}
+#navrow{display:none;border-top:1px solid #24465c;padding-top:5px}
+#navrow.on{display:block}
+#navrow .hd{display:flex;align-items:center;gap:8px;margin-bottom:1px}
+#navname{flex:1;min-width:0;font-size:13px;font-weight:600;color:#ffd54a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#navrow .cells .v{font-size:20px;color:#ffd54a}
+.mini{border:0;border-radius:8px;background:#1b3f58;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+@media (min-width:620px){
+  #top{flex-direction:row;align-items:center;gap:8px 26px;flex-wrap:wrap}
+  .cells .c{flex:none} #mainrow{gap:6px 24px}
+  #top .pos{margin-left:auto;flex-direction:column;align-items:flex-end;gap:1px}
+  #navrow{order:3;width:100%} #navrow.on{display:flex;align-items:flex-end;gap:26px} #navrow .hd{order:2;margin-left:auto}
 }
-#navrow{width:100%;display:none;border-top:1px solid #24465c;padding-top:4px;gap:4px 14px;flex-wrap:wrap;align-items:baseline}
-#navrow .v{color:#ffd54a}
+.svgi{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:block}
 #btns{position:absolute;right:10px;bottom:28px;display:flex;flex-direction:column;gap:10px;z-index:5}
-.fab{width:52px;height:52px;border-radius:50%;border:0;background:rgba(8,28,44,.9);color:#fff;font-size:22px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.fab{width:52px;height:52px;border-radius:50%;border:0;background:rgba(9,28,42,.92);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.fab .svgi{width:25px;height:25px}
+.zoom{display:flex;flex-direction:column;border-radius:26px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.zoom .fab{border-radius:0;box-shadow:none;height:48px}.zoom .fab+.fab{border-top:1px solid #24465c}
+#bmob{position:absolute;left:10px;bottom:92px;z-index:5;width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:#c62828;color:#fff;font-size:13px;font-weight:800;letter-spacing:.3px;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+#mobbar{position:absolute;left:10px;right:74px;z-index:9;background:#b71c1c;color:#fff;border-radius:12px;padding:10px 12px;display:none}
+#mobbar b{font-size:14px}#mobbar .big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25;margin:2px 0 8px}
+#mobbar .mini{background:rgba(0,0,0,.28)}
+#almoff{position:absolute;left:10px;z-index:6;background:#8a4b00;color:#fff;border:0;border-radius:14px;padding:6px 12px;font-size:13px;font-weight:600;display:none;align-items:center;gap:6px}
+#almoff .svgi{width:17px;height:17px}
 .fab.on{background:#0a84d6}
 .fab.pause{background:#d97706}
 .fab.ais{background:#1b8a3c}
@@ -76,15 +86,14 @@ body.night .tr-btn.on,body.night .tr-pill.on{background:#6b3a16;border-color:#c8
 .cg-row .ch{color:#8fb3c9;font-size:19px;margin-left:2px}
 .cg-sub{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#0d2536;border-bottom:1px solid #1e4159;font-size:13px;color:#a9c8dc}
 .cg-sub:last-child{border-bottom:0}
-.cg-sub input[type=number],.cg-sub select{width:auto;min-width:74px;max-width:110px;padding:6px 8px;margin:0;font-size:14px;text-align:center}
+.cg-sub input[type=number],.cg-sub select{width:auto;min-width:74px;max-width:180px;padding:7px 8px;margin:0;font-size:15px;text-align:center}
+.cg-sub input[type=number]{width:76px}
 .tg{position:relative;display:inline-block;width:54px;height:30px;flex-shrink:0}
 .tg input{opacity:0;width:0;height:0;position:absolute}
 .tg span{position:absolute;inset:0;background:#3a5263;border-radius:30px;transition:.2s;cursor:pointer;border:1px solid rgba(255,255,255,.18)}
 .tg span:before{content:'';position:absolute;width:24px;height:24px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.tg span:after{content:'OFF';position:absolute;right:6px;top:7px;font-size:9px;font-weight:700;color:#b8cedc}
 .tg input:checked+span{background:#0a84d6;border-color:#5ec2ff}
 .tg input:checked+span:before{transform:translateX(24px)}
-.tg input:checked+span:after{content:'ON';left:7px;right:auto;color:#fff}
 .sld-box{padding:11px 12px;border-bottom:1px solid #1e4159}
 .sld-box:last-child{border-bottom:0}
 .sld-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px;color:#cfe3ef}
@@ -94,8 +103,9 @@ body.night .tr-btn.on,body.night .tr-pill.on{background:#6b3a16;border-color:#c8
 .sld-ctl input[type=range]{flex:1;accent-color:#0a84d6;height:6px;margin:0;cursor:pointer}
 #hullbox{background:#112c40;border-bottom:1px solid #1e4159;padding:8px 10px;text-align:center}
 #hullbox svg{width:100%;max-width:340px;height:auto;display:block;margin:0 auto}
-.set-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #1d3d52;cursor:pointer}
-.set-row .ic{width:34px;height:34px;border-radius:10px;background:#163850;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.set-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 12px;border-bottom:1px solid #1e4159;cursor:pointer}
+.set-row:last-child{border-bottom:0}
+.set-row .ic{color:#7dc4f0;flex-shrink:0;width:26px;display:flex;justify-content:center}
 .set-row .g{flex:1;min-width:0}
 .set-row .g b{display:block;font-size:15px}
 .set-row .g small{display:block;color:#8fb3c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -112,19 +122,37 @@ body.night .tr-btn.on,body.night .tr-pill.on{background:#6b3a16;border-color:#c8
 #popup{position:absolute;display:none;background:#fff;color:#0b2233;border-radius:12px;padding:8px;min-width:210px;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:7}
 #popup .t{font-weight:700;padding:4px 6px}
 #popup .s{font-size:12px;color:#456;padding:0 6px 6px}
-#popup button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 8px;font-size:15px;color:#0b2233;border-top:1px solid #e3eaef}
-#panel{position:absolute;left:0;right:0;bottom:0;max-height:78%;background:#0f2a3d;border-radius:16px 16px 0 0;display:none;flex-direction:column;z-index:10;box-shadow:0 -4px 16px rgba(0,0,0,.5)}
-#panel header{display:flex;align-items:center;padding:12px 14px;font-size:17px;font-weight:700;border-bottom:1px solid #24465c}
+#popup button .svgi{color:#0a6aab}
+#popup button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:0;background:none;padding:11px 8px;font-size:15px;color:#0b2233;border-top:1px solid #e3eaef}
+#panel{position:absolute;left:0;right:0;bottom:0;max-height:82%;background:#0f2a3d;border-radius:16px 16px 0 0;display:none;flex-direction:column;z-index:10;box-shadow:0 -4px 16px rgba(0,0,0,.5)}
+#panel header{display:flex;align-items:center;min-height:54px;padding:4px 6px 4px 16px;font-size:18px;font-weight:700;border-bottom:1px solid #1e4159}
+#panel header button{width:46px;height:46px;border:0;background:none;color:#cfe3ef;display:flex;align-items:center;justify-content:center;padding:0}
+#panel header button.back{margin-left:-10px;margin-right:2px}
 #panel header span{flex:1}
 #panel .body{overflow-y:auto;padding:8px 14px 24px}
 .row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #1d3d52}
 .row .g{flex:1;min-width:0}
 .row .g b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .g small{color:#8fb3c9}
-button.b{border:0;border-radius:9px;background:#1c5a80;color:#fff;padding:10px 12px;font-size:14px}
-button.b.p{background:#0a84d6}button.b.r{background:#b33a3a}button.b.x{background:none;font-size:20px;padding:4px 10px}
+button.b{border:0;border-radius:10px;background:#1b3f58;color:#fff;padding:10px 13px;min-height:42px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button.b .svgi{width:19px;height:19px}
+button.b.p{background:#0a7cc9}button.b.r{background:#a83232}button.b.x{background:none;font-size:20px;padding:4px 10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:6px}
-.grid button{padding:16px 8px;font-size:15px}
+.grid button{padding:13px 8px;font-size:15px}
+.icb{width:42px;height:42px;border:0;border-radius:10px;background:none;color:#a9c8dc;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.mgl{font-size:13px;color:#8fb3c9;margin:14px 2px 6px}
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mg button{border:0;border-radius:12px;background:#133248;color:#eaf2f7;min-height:78px;padding:10px 2px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:13px;line-height:1.2;position:relative}
+.mg button .svgi{width:26px;height:26px;color:#7dc4f0}
+.mg button.on{background:#0a7cc9}.mg button.on .svgi{color:#fff}
+.mg .badge{position:absolute;top:6px;right:8px;margin:0}
+details.more{margin:8px 0}details.more summary{cursor:pointer;color:#8fc4e6;font-size:14px;padding:10px 0;list-style:none}
+details.more summary::before{content:'▸ '}details.more[open] summary::before{content:'▾ '}
+.sheet .sh-t{font-size:17px;font-weight:700}.sheet .sh-s{font-size:13px;color:#a9c8dc;margin-top:3px}
+.sheet .sh-b{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;border:0;border-top:1px solid #1e4159;background:none;color:#eaf2f7;font-size:16px;text-align:left;padding:6px 2px}
+.sheet .sh-t+.sh-b,.sheet .sh-s+.sh-b{margin-top:10px}
+.sheet .sh-b .svgi{color:#7dc4f0}.sheet .sh-b.r,.sheet .sh-b.r .svgi{color:#ff9a94}.sheet .sh-b.c{justify-content:center;color:#a9c8dc}
+.bignum{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 input[type=text],input[type=number],select{width:100%;padding:11px;border-radius:9px;border:1px solid #2c5874;background:#0b2233;color:#fff;font-size:16px;margin:4px 0 10px}
 label.sw{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #1d3d52}
 label.sw input{width:22px;height:22px}
@@ -136,24 +164,37 @@ label.sw input{width:22px;height:22px}
 #lock h2{margin:0 0 8px;font-size:20px}#lock .id{font-family:ui-monospace,monospace;font-size:22px;letter-spacing:1px;background:#0a1a27;border-radius:10px;padding:10px;text-align:center;margin:6px 0}
 #lock input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border-radius:10px;border:1px solid #2f5672;background:#0a1a27;color:#fff;text-transform:uppercase}
 #lock .msg{min-height:20px;color:#ffd54a;margin:8px 0}
-#dlbox{position:absolute;left:10px;right:74px;top:120px;background:rgba(8,28,44,.95);border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;z-index:8;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#dlbox{position:absolute;left:10px;right:74px;max-width:340px;top:120px;background:rgba(8,28,44,.95);border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;z-index:8;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#toast button{border:0;background:none;color:#7dc4f0;font-size:15px;font-weight:700;padding:6px 4px 6px 14px}
 #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;background:rgba(0,0,0,.85);padding:9px 16px;border-radius:20px;display:none;z-index:30;max-width:86%;text-align:center}
 table.w{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 table.w td,table.w th{padding:6px 4px;border-bottom:1px solid #1d3d52;text-align:right}
 table.w th{color:#8fb3c9;font-weight:500}
 table.w td:first-child,table.w th:first-child{text-align:left}
-.note{font-size:12px;color:#8fb3c9;padding:8px 0}
+.note{font-size:12.5px;line-height:1.45;color:#9dbccf;padding:8px 0}
+p.note{margin:4px 0}
 .cf{display:grid;grid-template-columns:1fr 1fr 1.25fr 68px;gap:6px}
 .cf input,.cf select{margin:2px 0 8px;padding:11px 6px}
 .cl{font-size:13px;color:#8fb3c9;margin-top:4px}
 #panel h3{margin:16px 0 6px;font-size:15px}
-#banner.ack{background:#e07b00}
+#banner.ack{background:#a85800;font-size:13.5px;font-weight:600;padding:7px 11px}
 #banner button{font-size:14px}
 .info p{margin:8px 0}
-#notice{position:absolute;left:10px;right:74px;bottom:96px;background:#fff3c4;color:#3b2a00;border-left:5px solid #f5b400;border-radius:10px;padding:10px 34px 10px 12px;font-size:15px;line-height:1.35;display:none;z-index:7;box-shadow:0 3px 10px rgba(0,0,0,.35);cursor:pointer;animation:ntIn .35s ease-out}
+#notice{position:absolute;left:10px;right:74px;bottom:154px;background:#fff3c4;color:#3b2a00;border-left:5px solid #f5b400;border-radius:10px;padding:10px 34px 10px 12px;font-size:15px;line-height:1.35;display:none;z-index:7;box-shadow:0 3px 10px rgba(0,0,0,.35);cursor:pointer;animation:ntIn .35s ease-out}
 #notice .x{position:absolute;right:4px;top:2px;border:0;background:none;font-size:20px;color:#7a5a00;padding:4px 8px;cursor:pointer}
 @keyframes ntIn{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 #tidebox{position:absolute;left:10px;bottom:52px;background:rgba(8,28,44,.9);color:#eaf2f7;padding:7px 11px;border-radius:18px;font-size:14px;display:none;z-index:4;box-shadow:0 2px 6px rgba(0,0,0,.35);max-width:calc(100% - 90px)}
+@media (min-width:620px){   /* điện thoại xoay ngang, máy tính bảng, máy tính: bảng nằm bên trái, vẫn thấy hải đồ */
+  #panel{right:auto;width:400px;max-height:calc(100% - 70px);border-radius:0 16px 0 0}
+  #mobbar{right:auto;width:340px}
+  #modebar{right:auto;width:440px;max-width:calc(100% - 90px)}
+}
+@media (max-height:500px){
+  #top-right-btns{display:none}
+  #btns{bottom:10px;gap:6px}.fab{width:44px;height:44px}.zoom .fab{height:40px}
+  #bmob{width:44px;height:44px;bottom:84px}
+  #compass,#compass svg{width:128px;height:auto}
+}
 @media (min-width:900px){   /* màn hình máy tính: bảng nổi bên trái thay vì trải hết chiều ngang */
   #panel{left:12px;right:auto;bottom:12px;width:440px;max-height:calc(100% - 130px);border-radius:16px}
   #modebar{right:auto;width:440px}
@@ -167,26 +208,22 @@ table.w td:first-child,table.w th:first-child{text-align:left}
 <body>
 <canvas id="map"></canvas>
 <div id="top">
-  <div id="mainrow">
-    <div class="mgrp">
-      <div><span class="l">TỐC ĐỘ</span><span class="v" id="sog">--</span> <span class="l">kn</span></div>
-      <div><span class="l">HƯỚNG</span><span class="v" id="cog">--</span><span class="l">°</span></div>
-    </div>
-    <div class="pos"><span class="l" id="srctag"></span><span class="ll" id="pos">Chưa có GPS</span></div>
+  <div id="mainrow" class="cells">
+    <div class="c"><span class="l">Tốc độ</span><span class="v" id="sog">--</span><i>kn</i></div>
+    <div class="c"><span class="l">Hướng đi</span><span class="v" id="cog">--</span><i>°</i></div>
+    <div class="c" id="bhdg" style="display:none"><span class="l">Mũi tàu<span id="hdgsrc"></span></span><span class="v" id="hdg">--</span><i>°</i></div>
+    <div class="c" id="brot" style="display:none"><span class="l">Quay °/phút</span><span class="v" id="rot">--</span></div>
+    <div class="c" id="bdep" style="display:none"><span class="l">Độ sâu</span><span class="v" id="dep">--</span><i>m</i></div>
   </div>
-  <div id="shiprow">
-    <div id="bhdg" style="display:none"><span class="l">MŨI</span><span class="v" id="hdg">--</span><span class="l">°</span><span class="l" id="hdgsrc" style="color:#ffd54f;margin-left:3px"></span></div>
-    <div id="brot" style="display:none"><span class="l">ROT</span><span class="v" id="rot">--</span><span class="l">°/ph</span></div>
-    <div id="bdep" style="display:none"><span class="l">SÂU</span><span class="v" id="dep">--</span><span class="l">m</span></div>
-  </div>
+  <div class="pos"><span id="srctag"></span><span id="pos">Chưa có GPS</span></div>
   <div id="navrow">
-    <div><span class="l" id="navname">ĐẾN</span></div>
-    <div><span class="l">P.VỊ</span><span class="v" id="nbrg">--</span><span class="l">°</span></div>
-    <div><span class="l">K.CÁCH</span><span class="v" id="ndst">--</span> <span class="l">nm</span></div>
-    <div><span class="l">LỆCH</span><span class="v" id="nxte">--</span></div>
-    <div><span class="l">CÒN</span><span class="v" id="nttg">--</span></div>
-    <div><span class="l">ĐẾN LÚC</span><span class="v" id="neta">--</span></div>
-    <button class="b r" style="margin-left:auto;padding:6px 10px" onclick="stopNav()">Dừng</button>
+    <div class="hd"><span id="navname"></span><button class="mini" onclick="navMenu()">Tuỳ chọn</button></div>
+    <div class="cells">
+      <div class="c"><span class="l">Lái theo</span><span class="v" id="nbrg">--</span><i>°</i></div>
+      <div class="c"><span class="l">Tới điểm</span><span class="v" id="ndst">--</span><i>nm</i></div>
+      <div class="c"><span class="l">Lệch tuyến</span><span class="v" id="nxte">--</span></div>
+      <div class="c"><span class="l" id="nttg">Đến nơi</span><span class="v" id="neta">--</span></div>
+    </div>
   </div>
 </div>
 <div id="attr">© OpenStreetMap · OpenSeaMap</div>
@@ -233,12 +270,14 @@ table.w td:first-child,table.w th:first-child{text-align:left}
 <div id="tidebox" onclick="openAutoTide()"></div>
 <div id="notice" onclick="noticeTap(event)"><span id="ntext"></span><button class="x" onclick="hideNotice(event)">✕</button></div>
 <div id="btns">
-  <button class="fab" id="bfollow" onclick="toggleFollow()">◎</button>
-  <button class="fab" onclick="zoomBy(1)">＋</button>
-  <button class="fab" onclick="zoomBy(-1)">－</button>
-  <button class="fab" onclick="showLayers()">▤</button>
-  <button class="fab" onclick="showMenu()">☰</button>
+  <button class="fab" id="bfollow" onclick="toggleFollow()" aria-label="Bám theo tàu"></button>
+  <div class="zoom"><button class="fab" onclick="zoomBy(1)" aria-label="Phóng to" data-ic="plus"></button><button class="fab" onclick="zoomBy(-1)" aria-label="Thu nhỏ" data-ic="minus"></button></div>
+  <button class="fab" onclick="showLayers()" aria-label="Hải đồ" data-ic="layers"></button>
+  <button class="fab" onclick="showMenu()" aria-label="Chức năng" data-ic="menu"></button>
 </div>
+<button id="bmob" onclick="mobPress()" aria-label="Người rơi xuống biển">MOB</button>
+<div id="mobbar"></div>
+<button id="almoff" onclick="showAlarms()"></button>
 <div id="modebar"></div>
 <div id="followbar"></div>
 <div id="banner"></div>
@@ -473,6 +512,40 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<'
 const jsa = s => esc(JSON.stringify(String(s==null?'':s)));
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
+/* ================= Biểu tượng nét (SVG) – một kiểu thống nhất, không phụ thuộc phông emoji của từng máy ================= */
+const ICO={
+ pin:'<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+ route:'<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><path d="M8 18.5h7a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7"/>',
+ track:'<circle cx="4.5" cy="19" r="1.6"/><path d="M7 17.5c4-1 2.5-5.5 6-6.5s3-5.5 7.5-6.5" stroke-dasharray="2.6 3.2"/>',
+ ruler:'<path d="M3 16 16 3l5 5L8 21z"/><path d="m7 12 2 2M10 9l2.5 2.5M13 6l2 2"/>',
+ wind:'<path d="M3 9h10a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2"/>',
+ tide:'<path d="M3 7.5c2.25 0 2.25 1.5 4.5 1.5S9.75 7.5 12 7.5s2.25 1.5 4.5 1.5S18.75 7.5 21 7.5M3 12.5c2.25 0 2.25 1.5 4.5 1.5s2.25-1.5 4.5-1.5 2.25 1.5 4.5 1.5 2.25-1.5 4.5-1.5M3 17.5c2.25 0 2.25 1.5 4.5 1.5s2.25-1.5 4.5-1.5 2.25 1.5 4.5 1.5 2.25-1.5 4.5-1.5"/>',
+ ship:'<path d="M3.5 14h17l-2.8 5.5H6.3z"/><path d="M7 14V9h10v5M12 9V4.5"/>',
+ ais:'<path d="M12 3.5 18.5 19.5 12 16l-6.5 3.5z"/>',
+ anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13c0 4.5 3 8 7 8s7-3.5 7-8M8.5 10.5h7"/>',
+ layers:'<path d="m12 3.5 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+ bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+ belloff:'<path d="M6 16v-5c0-1 .2-1.9.6-2.7M9.5 5.6A6 6 0 0 1 18 11v4M4.5 18H17M10 21h4M4 4l16 16"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+ gear:'<path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>',
+ plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+ compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+ file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9.5 14.5 12 17l2.5-2.5"/>',
+ key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8.5-8.5M16 7.5l2.5 2.5"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/>',
+ follow:'<circle cx="12" cy="12" r="6"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+ more:'<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></g>',
+ back:'<path d="M15 5l-7 7 7 7"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>', next:'<path d="m9 5 7 7-7 7"/>',
+ trash:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5"/>',
+ edit:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', go:'<path d="M20.5 3.5 3.5 11l7 2.5 2.5 7z"/>',
+ down:'<path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/>', up:'<path d="M12 16V5M7.5 9 12 4.5 16.5 9M5 20h14"/>',
+ swap:'<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>', keyb:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.1M11 10h.1M15 10h.1M8 14h8"/>',
+ stop:'<rect x="6" y="6" width="12" height="12" rx="1.5"/>', rec:'<circle cx="12" cy="12" r="6" fill="currentColor"/>', redo:'<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>' };
+const ic=n=>ICO[n]?`<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`:'';
+document.querySelectorAll('[data-ic]').forEach(e=>{ e.innerHTML=ic(e.dataset.ic); });
+
 /* ================= Dữ liệu ================= */
 let wpts   = store.load('wpts')   || [];
 let routes = store.load('routes') || [];
@@ -486,8 +559,9 @@ let set = Object.assign({osm:true, sea:true, charts:{}, night:false, fmt:'dms', 
 set.own  = Object.assign({mmsi:'',vecMin:10,vecAuto:false,headLine:'auto',rings:0,ringNm:0.5,len:0,beam:0,antX:0,antY:0,bridgeH:0,fuelLph:0}, set.own||{});
 set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20,ignAnch:true,anchKn:0.2,vecMin:10}, set.aiso||{});
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
-set.alm  = Object.assign({on:true,gpsFail:false,connLost:false,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
-const APP_VER='1.30';
+set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
+if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
+const APP_VER='1.31';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
@@ -507,6 +581,8 @@ function fmtDMS(v,pos,neg){ const [d,m,s]=dmsParts(v); return d+'°'+String(m).p
 const fmtPos2 = p => '<span>'+(set.fmt==='dm'?fmtDM(p.lat,'N','S'):fmtDMS(p.lat,'N','S'))+'</span><span>'+(set.fmt==='dm'?fmtDM(p.lon,'E','W'):fmtDMS(p.lon,'E','W'))+'</span>';
 const fmtPos = p => set.fmt==='dm' ? fmtDM(p.lat,'N','S')+'  '+fmtDM(p.lon,'E','W') : fmtDMS(p.lat,'N','S')+'  '+fmtDMS(p.lon,'E','W');
 // cross-track: dương = tàu lệch sang phải đường A→B
+// quãng đường đã đi dọc theo chặng A→B (âm = còn ở phía sau A)
+function alongNm(a,b,p){ const d13=distNm(a,p)/R_NM, dt=(bearing(a,p)-bearing(a,b))*D2R, xt=Math.asin(Math.sin(d13)*Math.sin(dt)); return Math.acos(Math.max(-1,Math.min(1,Math.cos(d13)/Math.cos(xt))))*R_NM*(Math.cos(dt)<0?-1:1); }
 function xteNm(a,b,p){ const d13=distNm(a,p)/R_NM, t13=bearing(a,p)*D2R, t12=bearing(a,b)*D2R; return Math.asin(Math.sin(d13)*Math.sin(t13-t12))*R_NM; }
 const fmtNm = d => d<0.1 ? Math.round(d*1852)+' m' : (d<10?d.toFixed(2):d.toFixed(1))+' nm';
 const fmt3 = d => String(Math.round(d)%360).padStart(3,'0');
@@ -610,7 +686,8 @@ function updCompassVis(){
   const c=$('compass'), b=$('bcompass');
   if(c) c.style.display=on?'flex':'none';
   if(b) b.classList.toggle('on',on);
-  posBanner();
+  const bo=$('borient'); if(bo) bo.style.display=on?'none':'';      // hoa la bàn đang mở thì chạm vào nó để đổi hướng bản đồ, không cần nút thứ hai
+  updTop();
 }
 function toggleCompass(){
   set.compassShow=set.compassShow===false;
@@ -696,7 +773,7 @@ function prefetch(){ if(!P.out&&!P.ring) return;
       for(let ty=ty0;ty<=ty1;ty++) for(let tx=tx0;tx<=tx1;tx++){ const wx=((tx%n)+n)%n; if(wx<bx0||wx>bx1||ty<by0||ty>by1) continue;
         queuePre(L,tz,wx,ty,base+Math.hypot(tx+0.5-cxT,ty+0.5-cyT)+li*0.3); } } });
   pumpTiles(); }
-function setPerf(m){ set.perf=m; saveSet(); P=perf(); lastView=''; redraw(); showLayers(); }
+function setPerf(m){ set.perf=m; saveSet(); P=perf(); lastView=''; redraw(); }
 
 /* Thứ tự lớp MBTiles: tệp ít chi tiết (zoom thấp) nằm dưới, tệp chi tiết nằm trên; người dùng có thể đổi */
 function orderedCharts(){ const ord=set.chartOrder||[];
@@ -761,7 +838,7 @@ function drawLayer(L,li){
 let fix=null;            // {lat,lon,sog,cog,acc,t}
 let follow=true, followTarget=null, followPaused=false, followResumeAt=0, followAnim=0;
 let followLaX=0, followLaY=0, edgeHint=null;
-let mode=null, modePts=[]; // 'measure' | 'route'
+let mode=null, modePts=[], modeHist=[], modeEdit=null; // 'measure' | 'route'; modeEdit = id tuyến đang sửa
 let nav=null;            // {name, pts:[...], idx}
 let anchor=store.load('anchor');
 const alm={}; let soundOn=false;   // báo động đang có: key -> {msg, ack}
@@ -787,7 +864,7 @@ function draw(){
   for(const t of tracks) if(t.show!==false) line(t.pts.map(p=>({lat:p[0],lon:p[1]})),'#8e24aa',2.5);
   if(rec) line(rec.pts.map(p=>({lat:p[0],lon:p[1]})),'#e53935',3);
   // tuyến
-  for(const r of routes) if(r.show!==false){ line(r.pts,'#ef6c00',3,[8,6]);
+  for(const r of routes) if(r.show!==false&&r.id!==modeEdit){ line(r.pts,'#ef6c00',3,[8,6]);
     r.pts.forEach((p,i)=>{ const [x,y]=ll2s(p.lat,p.lon); dot(x,y,5,'#fff','#ef6c00'); if(i===0) label(r.name,x+8,y-8,'#8a3d00'); }); }
   // dẫn đường
   if(nav){ const rest=nav.pts.slice(nav.idx); const st=nav.from||fix; line(st?[st,...rest]:rest,'#d50000',3.5);
@@ -800,7 +877,8 @@ function draw(){
   // đo / tạo tuyến
   if(mode){ const col=mode==='measure'?'#00695c':'#ef6c00'; line(modePts,col,3,[6,5]);
     modePts.forEach((p,i)=>{ const [x,y]=ll2s(p.lat,p.lon); dot(x,y,6,'#fff',col);
-      if(i>0) label(fmtNm(distNm(modePts[i-1],p))+' · '+fmt3(bearing(modePts[i-1],p))+'°',x+9,y+4,col); }); }
+      if(i>0) label(fmtNm(distNm(modePts[i-1],p))+' · '+fmt3(bearing(modePts[i-1],p))+'°',x+9,y+4,col); });
+    for(const [,mx,my] of modeMids()){ dot(mx,my,8,'rgba(255,255,255,.85)',col); ctx.strokeStyle=col; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(mx-4,my); ctx.lineTo(mx+4,my); ctx.moveTo(mx,my-4); ctx.lineTo(mx,my+4); ctx.stroke(); } }
   // AIS
   const now=Date.now();
   const AO=set.aiso; for(const [id,a] of ais){ if(now-a.t>(a.aton?1800000:Math.max(1,AO.delMin)*60000)){ ais.delete(id); if(followTarget===id) stopFollowTarget('Tàu AIS đang bám đã mất tín hiệu'); continue; } if(AO.show===false||a.lat==null) continue;
@@ -808,6 +886,7 @@ function draw(){
     if(a.aton){ ctx.beginPath(); ctx.moveTo(x,y-9); ctx.lineTo(x+7,y); ctx.lineTo(x,y+9); ctx.lineTo(x-7,y); ctx.closePath();
       ctx.fillStyle=a.virt?'rgba(255,255,255,.6)':'rgba(194,24,91,.85)'; ctx.fill(); ctx.strokeStyle='#880e4f'; ctx.lineWidth=1.5; ctx.stroke();
       if(S.zoom>=12&&set.aisLabel!=='off') label(aisLbl(id,a),x+10,y+4,'#880e4f'); continue; }
+    if(isSart(id,a)){ dot(x,y,12,'rgba(255,255,255,.85)','#d50000'); ctx.beginPath(); ctx.moveTo(x-8,y-8); ctx.lineTo(x+8,y+8); ctx.moveTo(x+8,y-8); ctx.lineTo(x-8,y+8); ctx.strokeStyle='#d50000'; ctx.lineWidth=2.5; ctx.stroke(); label('CỨU NẠN',x+16,y+5,'#b71c1c'); continue; }
     const hd=(a.hdg!=null&&a.hdg<360)?a.hdg:((a.cog!=null&&a.cog<360)?a.cog:0);
     if(a.sog>0.5&&a.cog!=null&&S.zoom>=10&&AO.vecMin>0){ const mpp=40075016.686*Math.cos(a.lat*D2R)/scale(), len=Math.min(a.sog*1852*AO.vecMin/60/mpp,600), ca=a.cog*D2R+rotRad;
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(ca)*len,y-Math.cos(ca)*len); ctx.strokeStyle=a.risk?'#d50000':'#2e7d32'; ctx.lineWidth=1.3; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
@@ -817,7 +896,7 @@ function draw(){
     if(follow&&followTarget===id){ ctx.beginPath(); ctx.arc(x,y,20,0,7); ctx.strokeStyle='#00e676'; ctx.lineWidth=2.5; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
     if((set.aisLabel!=='off'&&S.zoom>=11)||a.risk||followTarget===id) label(aisLbl(id,a),x+12,y+4,a.risk?'#b71c1c':(followTarget===id?'#00695c':'#1b5e20')); }
   // neo
-  if(anchor){ const [x,y]=ll2s(anchor.lat,anchor.lon); const mpp=40075016.686*Math.cos(anchor.lat*D2R)/scale();
+  if(anchor){ line(ancTrk,'rgba(10,132,214,.65)',1.6); const [x,y]=ll2s(anchor.lat,anchor.lon); const mpp=40075016.686*Math.cos(anchor.lat*D2R)/scale();
     ctx.beginPath(); ctx.arc(x,y,anchor.r/mpp,0,7); ctx.fillStyle=alm.anchor?'rgba(213,0,0,.18)':'rgba(10,132,214,.14)'; ctx.fill();
     ctx.strokeStyle=alm.anchor?'#d50000':'#0a84d6'; ctx.lineWidth=2; ctx.stroke(); label('⚓',x-7,y+5,'#0a3d62'); }
   // tàu mình
@@ -855,7 +934,7 @@ function draw(){
     } else if(head!=null){ ctx.save(); ctx.translate(x,y); ctx.rotate(head*D2R+rotRad); ctx.beginPath(); ctx.moveTo(0,-17); ctx.lineTo(10,12); ctx.lineTo(0,6); ctx.lineTo(-10,12); ctx.closePath();
       ctx.fillStyle=stale?'#78909c':'#1565c0'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.restore(); }
     else dot(x,y,9,stale?'#78909c':'#1565c0','#fff'); }
-  drawEdgeHint(); drawScale(); pumpTiles(); viewChanged();
+  drawMob(); drawEdgeHint(); drawScale(); pumpTiles(); viewChanged();
   set.view={lat:y2lat(S.cy),lon:x2lon(S.cx),zoom:S.zoom};
 }
 function drawEdgeHint(){ edgeHint=null;
@@ -902,11 +981,13 @@ function zoomBy(d){ let px=W/2, py=H/2;
   animZoom(px,py,Math.round(S.zoom)+d); }
 let ssT=null; const saveSetSoon=()=>{ clearTimeout(ssT); ssT=setTimeout(saveSet,1500); };
 cv.addEventListener('pointerdown',e=>{ cancelAnimationFrame(zAnim); cancelAnimationFrame(followAnim); cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===1){ g={x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pinch:false};
+  if(ptrs.size===1){ g={x0:e.clientX,y0:e.clientY,t0:Date.now(),moved:false,pinch:false,drag:mode?modeNear(e.clientX,e.clientY):-1};
     clearTimeout(lpTimer); lpTimer=setTimeout(()=>{ if(g&&!g.moved&&!g.pinch){ g.long=true; longPress(g.x0,g.y0); } },600);
   } else if(ptrs.size===2){ clearTimeout(lpTimer); const [a,b]=[...ptrs.values()]; g.pinch=true; g.d0=Math.hypot(a.x-b.x,a.y-b.y)||1; g.z0=S.zoom; } });
 cv.addEventListener('pointermove',e=>{ const p=ptrs.get(e.pointerId); if(!p||!g) return; const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
   if(ptrs.size===1&&!g.long){ if(!g.moved&&Math.hypot(e.clientX-g.x0,e.clientY-g.y0)<10) return;
+    if(g.drag>=0&&mode&&modePts[g.drag]){ if(!g.moved){ g.moved=true; clearTimeout(lpTimer); pushHist(); }
+      const q=s2ll(e.clientX,e.clientY); Object.assign(modePts[g.drag],q); updMode(); redraw(); return; }
     if(!g.moved){ g.moved=true; clearTimeout(lpTimer); hidePopup(); onUserPan(); }
     else if(followPaused) bumpFollowTimer();
     const k=scale(), [dux,duy]=scr2worldDelta(dx,dy); S.cx-=dux/k; S.cy=Math.max(0,Math.min(1,S.cy-duy/k)); redraw();
@@ -929,56 +1010,71 @@ function hit(x,y){ let best=null,bd=28;
   for(const [id,a] of ais){ if(a.lat==null) continue; const [sx,sy]=ll2s(a.lat,a.lon); const d=Math.hypot(sx-x,sy-y); if(d<bd){ bd=d; best={type:'a',o:a,id}; } }
   return best; }
 function tap(x,y){ const p=s2ll(x,y);
-  if(mode){ modePts.push(p); updMode(); redraw(); return; }
+  if(mode){ modeTap(x,y); return; }
   if($('popup').style.display==='block'){ hidePopup(); return; }
   if(edgeHint&&Math.hypot(x-edgeHint.x,y-edgeHint.y)<=edgeHint.r){ resumeFollow(true); return; }
   const h=hit(x,y); if(!h) return;
   if(h.type==='w') wptPopup(h.o,x,y);
   else { const a=h.o, id=h.id; let s=(a.aton?'Phao AIS':esc(shipType(a.stype)||'Tàu AIS'))+' · MMSI '+fmtMmsi(id)+'<br>Tốc độ '+(a.sog!=null?a.sog.toFixed(1)+' kn':'--')+' · Hướng '+(a.cog!=null&&a.cog<360?fmt3(a.cog)+'°':'--');
     if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,a))+' · P.vị '+fmt3(bearing(fix,a))+'°';
-    const c=a.aton?null:cpaOf(a); if(c) s+='<br>'+(a.risk?'<b style="color:#c62828">⚠ ':'')+'CPA '+fmtNm(c.cpa)+' · TCPA '+(c.tcpa>=0?Math.round(c.tcpa)+' phút':'đang xa dần')+(a.risk?'</b>':'');
-    const acts=[['ℹ Xem đầy đủ thông số',()=>aisDetail(id)]];
-    if(!a.aton) acts.push(follow&&followTarget===id?['✕ Dừng bám tàu này',()=>stopFollowTarget('Đã dừng bám tàu AIS')]:['🎯 Bám theo tàu này',()=>followAis(id)]);
+    const c=a.aton?null:cpaOf(a); if(c) s+='<br>'+(a.risk?'<b style="color:#c62828">':'')+'CPA '+fmtNm(c.cpa)+' · TCPA '+(c.tcpa>=0?Math.round(c.tcpa)+' phút':'đang xa dần')+(a.risk?'</b>':'');
+    const acts=[['Xem đầy đủ thông số',()=>aisDetail(id),'info']];
+    if(!a.aton) acts.push(follow&&followTarget===id?['Dừng bám tàu này',()=>stopFollowTarget('Đã dừng bám tàu AIS'),'close']:['Bám theo tàu này',()=>followAis(id),'follow']);
     showPopup(x,y,esc(aisLbl(id,a)),s,acts); } }
 function longPress(x,y){ if(mode) return; const p=s2ll(x,y); let s=fmtPos(p);
   if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,p))+' · P.vị '+fmt3(bearing(fix,p))+'°';
   showPopup(x,y,'Vị trí đã chọn',s,[
-    ['📍 Đánh dấu điểm',()=>addWpt(p)],
-    ['🧭 Đi tới đây',()=>startNav('Điểm chọn',[p])],
-    ['📏 Đo từ đây',()=>{ startMode('measure'); modePts.push(p); updMode(); }],
-    ['🌬 Dự báo gió, sóng tại đây',()=>showPointWeather(p)],
-    ['🌊 Thủy triều tại đây',()=>showTide(p)] ]); }
+    ['Đánh dấu điểm',()=>addWpt(p),'pin'],
+    ['Đi tới đây',()=>startNav('Điểm chọn',[p]),'go'],
+    ['Đo từ đây',()=>{ startMode('measure',[p]); },'ruler'],
+    ['Gió, sóng tại đây',()=>showPointWeather(p),'wind'],
+    ['Thủy triều tại đây',()=>showTide(p),'tide'] ]); }
 let popActs=[];
 function showPopup(x,y,title,sub,acts){ const el=$('popup'); popActs=acts;
-  el.innerHTML=`<div class="t">${title}</div><div class="s">${sub}</div>`+acts.map((a,i)=>`<button onclick="popAct(${i})">${a[0]}</button>`).join('');
+  el.innerHTML=`<div class="t">${title}</div><div class="s">${sub}</div>`+acts.map((a,i)=>`<button onclick="popAct(${i})">${ic(a[2])}${a[0]}</button>`).join('');
   el.style.display='block'; const r=el.getBoundingClientRect();
   el.style.left=Math.max(6,Math.min(W-r.width-6,x-r.width/2))+'px'; el.style.top=(y+r.height+20>H?Math.max(6,y-r.height-14):y+14)+'px'; }
 function popAct(i){ const f=popActs[i][1]; hidePopup(); f(); }
 function hidePopup(){ $('popup').style.display='none'; }
 function wptPopup(w,x,y){ let s=fmtPos(w); if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,w))+' · P.vị '+fmt3(bearing(fix,w))+'°';
-  showPopup(x,y,esc(w.name),s,[ ['🧭 Đi tới điểm này',()=>startNav(w.name,[w])], ['✏️ Sửa tên, toạ độ',()=>editWpt(w.id)], ['🗑 Xoá',()=>delWpt(w.id)] ]); }
+  showPopup(x,y,esc(w.name),s,[ ['Đi tới điểm này',()=>startNav(w.name,[w]),'go'], ['Sửa tên, toạ độ',()=>editWpt(w.id),'edit'], ['Xoá',()=>delWpt(w.id),'trash'] ]); }
 
 /* ================= Hộp thoại, thông báo ================= */
-let toastT=null; function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',Math.max(2800,String(m).length*55)); }
+let toastT=null, undoFn=null;
+function toastUndo(m,f){ undoFn=f; const t=$('toast'); t.innerHTML=`<span>${esc(m)}</span><button onclick="const f=undoFn;undoFn=null;$('toast').style.display='none';f&&f()">Hoàn tác</button>`; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>{ t.style.display='none'; undoFn=null; },7000); }
+/* Bảng lệnh: gom các thao tác ít dùng / nguy hiểm vào một nút ⋮ để danh sách gọn, tránh chạm nhầm */
+let sheetActs=[];
+function actSheet(title,sub,acts){ modalCb=null; sheetActs=acts.filter(Boolean);
+  $('modal').innerHTML=`<div class="box sheet"><div class="sh-t">${esc(title)}</div>${sub?`<div class="sh-s">${sub}</div>`:''}${sheetActs.map((a,i)=>`<button class="sh-b ${a[3]||''}" onclick="sheetGo(${i})">${ic(a[0])}<span>${esc(a[1])}</span></button>`).join('')}<button class="sh-b c" onclick="closeModal()">Đóng</button></div>`;
+  $('modal').style.display='flex'; }
+function sheetGo(i){ const f=sheetActs[i]&&sheetActs[i][2]; closeModal(); if(f) f(); }
+$('modal').addEventListener('click',e=>{ if(e.target===$('modal')&&$('modal').querySelector('.sheet')) closeModal(); });
+function toast(m){ undoFn=null; const t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',Math.max(2800,String(m).length*55)); }
 let modalCb=null, modalAllowEmpty=false;
 function ask(title,def,cb,type,allowEmpty){ modalCb=cb; modalAllowEmpty=!!allowEmpty;
   const extra=type==='number'?' step="any" inputmode="decimal"':(type==='tel'?' inputmode="numeric"':'');
   $('modal').innerHTML=`<div class="box"><b>${esc(title)}</b><input id="mi" type="${type||'text'}"${extra} value="${esc(def)}"><div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b p" onclick="okModal()">Đồng ý</button></div></div>`;
   $('modal').style.display='flex'; setTimeout(()=>{ const i=$('mi'); i.focus(); i.select&&i.select(); },50); }
-function confirmBox(msg,cb){ modalCb=cb; modalAllowEmpty=false; $('modal').innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b r" onclick="okModal()">Đồng ý</button></div></div>`; $('modal').style.display='flex'; }
+function confirmBox(msg,cb,yes){ modalCb=cb; modalAllowEmpty=false; $('modal').innerHTML=`<div class="box"><p>${esc(msg)}</p><div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b r" onclick="okModal()">${esc(yes||'Đồng ý')}</button></div></div>`; $('modal').style.display='flex'; }
 function okModal(){ const i=$('mi'); const v=i?i.value.trim():true; const cb=modalCb, ae=modalAllowEmpty; closeModal(); if(cb&&(ae||v!=='')) cb(v); }
 function closeModal(){ $('modal').style.display='none'; modalCb=null; modalAllowEmpty=false; }
 let panelBackFn=null, lastErrT=0;
 window.addEventListener('error',e=>{ const now=Date.now(); if(now-lastErrT<4000||!e.message) return; lastErrT=now;
   try{ toast('⚠ Lỗi: '+e.message+(e.lineno?' (dòng '+e.lineno+')':'')); }catch(_){} });
-function openPanel(title,html,backFn){ hidePopup(); $('panel').dataset.t=title; panelBackFn=typeof backFn==='function'?backFn:null;
-  $('panel').innerHTML=`<header>${panelBackFn?'<button class="b x" style="padding:4px 10px 4px 2px;margin-right:4px" onclick="panelBackFn&&panelBackFn()">←</button>':''}<span>${title}</span><button class="b x" onclick="closePanel()">✕</button></header><div class="body">${html}</div>`;
-  $('panel').style.display='flex'; }
+function openPanel(title,html,backFn){ hidePopup(); const pn=$('panel'), ob=pn.querySelector('.body'), keep=pn.style.display==='flex'&&pn.dataset.t===title&&ob?ob.scrollTop:0;
+  pn.dataset.t=title; panelBackFn=typeof backFn==='function'?backFn:null;
+  pn.innerHTML=`<header>${panelBackFn?`<button class="back" aria-label="Quay lại" onclick="panelBackFn&&panelBackFn()">${ic('back')}</button>`:''}<span>${title}</span><button aria-label="Đóng" onclick="closePanel()">${ic('close')}</button></header><div class="body">${html}</div>`;
+  pn.style.display='flex'; if(keep) pn.querySelector('.body').scrollTop=keep; }
 function closePanel(){ panelBackFn=null; $('panel').style.display='none'; }
 window.onBack=function(){ if($('modal').style.display==='flex'){ closeModal(); return true; }
   if($('panel').style.display==='flex'){ if(panelBackFn) panelBackFn(); else closePanel(); return true; }
   if($('popup').style.display==='block'){ hidePopup(); return true; }
-  if(mode){ endMode(); return true; } return false; };
+  if(mode){ endMode(); return true; }
+  // đang dẫn đường / canh neo / ghi vết mà bấm Quay lại: trước đây app thoát ngay, mất cảnh báo → phải hỏi lại
+  const busy=[nav&&'dẫn đường',anchor&&'canh neo',rec&&'ghi vết đi',mob&&'theo dõi người rơi xuống biển'].filter(Boolean);
+  if(busy.length&&NA&&NA.exitApp){ actSheet('Đang '+busy.join(', '),'Thoát hẳn sẽ dừng định vị và tắt mọi báo động.',[
+    ['down','Thu nhỏ, vẫn chạy nền',()=>{ if(set.bg===false) setBg(true); NA.minimize(); }], ['stop','Thoát hẳn',()=>NA.exitApp(),'r'] ]); return true; }
+  return false; };
 
 /* ================= Vị trí tàu mình: GPS máy, GPS tàu (NMEA) hoặc AIS (!AIVDO) ================= */
 let phoneFix=null, shipFix=null, aisOwnFix=null, hadFix=false;
@@ -1048,20 +1144,21 @@ function applyFix(){ const src=curSrc(), f=src==='ship'?shipFix:(src==='ais'?ais
   updTop(); syncCompassAndRot();
   if(follow&&!followPaused&&followTarget==null&&!g) keepVesselInView(false);
   if(rec){ const l=rec.pts[rec.pts.length-1]; if(!l||distNm({lat:l[0],lon:l[1]},fix)*1852>12){ rec.pts.push([+fix.lat.toFixed(6),+fix.lon.toFixed(6),fix.t]); if(rec.pts.length%15===0) store.save('rec',rec); } }
-  updNav(); checkAnchor(); if(ais.size) checkCpa(); updFollowBar(); redraw();
+  updNav(); checkAnchor(); if(mob) updMob(); if(ais.size) checkCpa(); updFollowBar(); redraw();
   if(!tideAuto||distNm(tideAuto.p,fix)>10) autoTide(); }
 function updTop(){ const show=(id,on)=>{ $(id).style.display=on?'':'none'; };
   if(!fix){ $('sog').textContent='--'; $('cog').textContent='--'; $('pos').textContent=curSrc()==='ship'?'Chưa có GPS NMEA':(curSrc()==='ais'?'Chưa có GPS AIS':'Chưa có GPS'); $('srctag').textContent=''; }
-  else { $('sog').textContent=fix.sog.toFixed(1); $('cog').textContent=fix.cog!=null?fmt3(fix.cog):'--'; $('pos').innerHTML=fmtPos2(fix);
-    const stale=!fresh(fix.t,6000), sv=satInfo(fix.src);
-    $('srctag').innerHTML=(fix.src==='ship'?'GPS<br>NMEA':(fix.src==='ais'?'GPS<br>AIS':'GPS<br>MÁY'))+(stale?'<br>⚠ MẤT':sv?'<br>'+sv.n+' VT':''); $('srctag').style.color=stale?'#ff8a80':''; }
+  else { $('sog').textContent=fix.sog.toFixed(1); $('cog').textContent=fix.cog!=null&&fix.sog>=0.3?fmt3(fix.cog):'--';     // tàu đứng yên: hướng đi không có nghĩa
+    $('pos').innerHTML=fmtPos2(fix);
+    const stale=!fresh(fix.t,6000), sv=satInfo(fix.src), st=$('srctag');
+    st.textContent=(stale?'Mất GPS ':'GPS ')+(fix.src==='ship'?'tàu':(fix.src==='ais'?'AIS':'máy'))+(!stale&&sv?' · '+sv.n+' vệ tinh':''); st.style.color=stale?'#ff8a80':''; }
   const h=set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000), r=set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000), d=fresh(ship.depthT,10000);
-  const sr=$('shiprow'); if(sr) sr.style.display=(h||r||d)?'flex':'none';
-  show('bhdg',h); if(h){ $('hdg').textContent=fmt3(ship.hdg); const hl=$('hdgsrc'); if(hl) hl.textContent=ship.hdgKind==='phone'?'MÁY':''; }
-  show('brot',r); if(r){ const re=$('rot'), rv=ship.rot, ar=rv>=0.2?'▸ ':(rv<=-0.2?'◂ ':'');
-    re.textContent=ar+(rv>0?'+':'')+rv.toFixed(Math.abs(rv)<10?1:0);
+  const dup=set.compassShow!==false&&W<620;      // màn hình hẹp: mũi tàu và tốc độ quay đã có trên hoa la bàn, không lặp lại ở thanh trên
+  show('bhdg',h&&!dup); if(h){ $('hdg').textContent=fmt3(ship.hdg); $('hdgsrc').textContent=ship.hdgKind==='phone'?' (máy)':''; }
+  show('brot',r&&!dup); if(r){ const re=$('rot'), rv=ship.rot;
+    re.textContent=(rv>=0.2?'▸ ':(rv<=-0.2?'◂ ':''))+Math.abs(rv).toFixed(Math.abs(rv)<10?1:0);
     re.className='v'+(rv>=0.2?' stbd':(rv<=-0.2?' port':'')); }
-  show('bdep',d); if(d) $('dep').textContent=ship.depth<10?ship.depth.toFixed(1):Math.round(ship.depth);
+  show('bdep',d); if(d){ $('dep').textContent=ship.depth<10?ship.depth.toFixed(1):Math.round(ship.depth); $('dep').style.color=alm.shallow?'#ff8a80':''; }
   posBanner(); }
 setInterval(()=>{ // phát hiện mất GPS tàu → tự động chuyển nguồn + kiểm tra báo động hệ thống
   if(fix&&fix.src!==curSrc()) applyFix(); else { updTop(); updCompass(); }
@@ -1193,7 +1290,7 @@ function flyToCenter(tx,ty,targetZoom,dur){
     if(k<1) followAnim=requestAnimationFrame(step); else { followAnim=0; saveSetSoon(); } };
   followAnim=requestAnimationFrame(step); }
 function keepVesselInView(animate,minZoom){
-  if(!follow||followPaused||g) return;
+  if(!follow||followPaused||g||mode) return;      // đang vẽ tuyến / đo: giữ yên hải đồ
   const v=trackedVessel(); if(!v) return;
   const zTarget=(minZoom!=null&&S.zoom<minZoom)?minZoom:null;
   if(set.followMode==='edge'&&!animate&&zTarget==null&&W>0&&H>0){
@@ -1208,7 +1305,7 @@ function keepVesselInView(animate,minZoom){
   if(animate||zTarget!=null||distPx>110) flyToCenter(tx,ty,zTarget,animate?340:280);
   else { S.cx=tx; S.cy=ty; } }
 function onUserPan(){
-  if(!follow) return;
+  if(!follow||mode) return;
   const sec=+set.followReturnSec||0;
   if(sec>0){ followPaused=true; followResumeAt=Date.now()+sec*1000; updFollow(); }
   else disableFollow(); }
@@ -1252,7 +1349,7 @@ function updFollow(){
   b.classList.toggle('on',follow&&!followPaused&&followTarget==null);
   b.classList.toggle('pause',follow&&followPaused);
   b.classList.toggle('ais',follow&&!followPaused&&followTarget!=null);
-  b.textContent=follow&&followTarget!=null?'🎯':'◎';
+  if(!b.firstChild) b.innerHTML=ic('follow');
   updFollowBar(); }
 function updFollowBar(){
   const bar=$('followbar'); if(!bar) return;
@@ -1260,13 +1357,13 @@ function updFollowBar(){
   if(followPaused){
     const rem=Math.max(1,Math.ceil((followResumeAt-Date.now())/1000));
     const who=followTarget!=null?'tàu AIS':'tàu mình';
-    bar.innerHTML=`<span class="fb-txt">⏳ Quay lại ${who} sau ${rem}s</span><button onclick="resumeFollow(true)">Về ngay</button><button class="sec" onclick="disableFollow()">Tắt bám</button>`;
+    bar.innerHTML=`<span class="fb-txt">Về ${who} sau ${rem}s</span><button onclick="resumeFollow(true)">Về ngay</button><button class="sec" onclick="disableFollow()">Tắt bám</button>`;
     bar.style.display='flex'; posBanner(); return;
   }
   const v=trackedVessel(); if(!v){ bar.style.display='none'; return; }
   const dist=fix?' · '+fmtNm(distNm(fix,v)):'';
   const sog=v.obj&&v.obj.sog!=null?' · '+v.obj.sog.toFixed(1)+' kn':'';
-  bar.innerHTML=`<span class="fb-txt">🎯 Bám: ${esc(v.name)}${sog}${dist}</span>${fix?'<button onclick="stopFollowTarget(\'Quay về bám tàu mình\')">Về tàu mình</button>':''}<button class="stop" onclick="disableFollow()">✕</button>`;
+  bar.innerHTML=`<span class="fb-txt">Bám: ${esc(v.name)}${sog}${dist}</span>${fix?'<button onclick="stopFollowTarget(\'Quay về bám tàu mình\')">Về tàu mình</button>':''}<button class="stop" onclick="disableFollow()">✕</button>`;
   bar.style.display='flex'; posBanner(); }
 setInterval(()=>{
   if(follow&&followPaused&&!g){
@@ -1291,51 +1388,79 @@ function readCoord(id){ const g=k=>{ const v=String($(id+k).value).trim().replac
   if($(id+'ah').value==='S') lat=-lat; if($(id+'oh').value==='W') lon=-lon;
   return {lat,lon}; }
 function editWpt(id){ const w=wpts.find(w=>w.id===id); if(!w) return;
-  openPanel('Sửa điểm đánh dấu',`Tên điểm<input id="wn" type="text" value="${esc(w.name)}">${coordForm('wc',w)}<div class="grid"><button class="b" onclick="showWpts()">Huỷ</button><button class="b p" onclick="saveWptCoord('${w.id}')">Lưu</button></div>`); }
-function delWpt(id){ wpts=wpts.filter(w=>w.id!==id); store.save('wpts',wpts); redraw(); if($('panel').style.display==='flex') showWpts(); }
+  openPanel('Sửa điểm đánh dấu',`Tên điểm<input id="wn" type="text" value="${esc(w.name)}">${coordForm('wc',w)}<div class="grid"><button class="b" onclick="showWpts()">Huỷ</button><button class="b p" onclick="saveWptCoord('${w.id}')">Lưu</button></div>`,showWpts); }
+function delWpt(id){ const i=wpts.findIndex(w=>w.id===id); if(i<0) return; const w=wpts[i]; wpts=wpts.filter(x=>x.id!==id); store.save('wpts',wpts); redraw();
+  const re=()=>{ if($('panel').style.display==='flex'&&$('panel').dataset.t==='Điểm đánh dấu') showWpts(); }; re();
+  toastUndo('Đã xoá '+w.name,()=>{ wpts.splice(i,0,w); store.save('wpts',wpts); redraw(); re(); }); }
 function goWpt(id){ const w=wpts.find(w=>w.id===id); if(!w) return; closePanel(); disableFollow(true); flyToCenter(lon2x(w.lon),lat2y(w.lat),S.zoom<11?13:null,320); }
 function navWpt(id){ const w=wpts.find(w=>w.id===id); if(w){ closePanel(); startNav(w.name,[w]); } }
-function addWptByCoord(){ openPanel('Nhập toạ độ điểm',`Tên điểm<input id="wn" type="text" value="Điểm ${wpts.length+1}">${coordForm('wc')}<div class="grid"><button class="b" onclick="showWpts()">Quay lại</button><button class="b p" onclick="saveWptCoord()">Lưu điểm</button></div><p class="note">Giây có thể nhập số lẻ, ví dụ 30.5</p>`); }
+function addWptByCoord(){ openPanel('Nhập toạ độ điểm',`Tên điểm<input id="wn" type="text" value="Điểm ${wpts.length+1}">${coordForm('wc')}<div class="grid"><button class="b" onclick="showWpts()">Huỷ</button><button class="b p" onclick="saveWptCoord()">Lưu điểm</button></div><p class="note">Giây có thể nhập số lẻ, ví dụ 30.5</p>`,showWpts); }
 function saveWptCoord(id){ const p=readCoord('wc'); if(!p) return; const name=$('wn').value.trim()||('Điểm '+(wpts.length+1));
   const w=id&&wpts.find(w=>w.id===id); if(w){ w.name=name; w.lat=p.lat; w.lon=p.lon; } else wpts.push({id:uid(),name,lat:p.lat,lon:p.lon});
   store.save('wpts',wpts); redraw(); toast('Đã lưu điểm'); showWpts(); }
-function showWpts(){ let h=`<div class="grid"><button class="b p" onclick="closePanel();fix?addWpt(fix):toast('Chưa có GPS')">📍 Đánh dấu vị trí tàu</button><button class="b" onclick="addWptByCoord()">⌨ Nhập toạ độ</button></div>`;
-  h+=wpts.length?wpts.map(w=>`<div class="row"><div class="g" onclick="goWpt('${w.id}')"><b>${esc(w.name)}</b><small>${fmtPos(w)}${fix?' · '+fmtNm(distNm(fix,w)):''}</small></div><button class="b" onclick="navWpt('${w.id}')">Đi tới</button><button class="b" onclick="editWpt('${w.id}')">Sửa</button><button class="b r" onclick="delWpt('${w.id}')">Xoá</button></div>`).join(''):'<p class="note">Chưa có điểm nào. Nhấn giữ trên hải đồ để đánh dấu.</p>';
-  openPanel('Điểm đánh dấu',h); }
+let wptQ='';
+function wptRows(){ const q=wptQ.trim().toLowerCase(), l=wpts.filter(w=>!q||w.name.toLowerCase().includes(q));
+  return l.length?l.map(w=>`<div class="row"><div class="g" onclick="goWpt('${w.id}')"><b>${esc(w.name)}</b><small>${fix?'cách '+fmtNm(distNm(fix,w))+' · hướng '+fmt3(bearing(fix,w))+'°':fmtPos(w)}</small></div><button class="b" onclick="navWpt('${w.id}')">Đi tới</button><button class="icb" aria-label="Thao tác khác" onclick="wptMenu('${w.id}')">${ic('more')}</button></div>`).join(''):`<p class="note">${wpts.length?'Không có điểm nào khớp.':'Chưa có điểm nào. Nhấn giữ trên hải đồ để đánh dấu.'}</p>`; }
+function wptMenu(id){ const w=wpts.find(w=>w.id===id); if(!w) return; actSheet(w.name,fmtPos(w),[['eye','Xem trên hải đồ',()=>goWpt(id)],['go','Đi tới',()=>navWpt(id)],['wind','Gió, sóng tại đây',()=>showPointWeather(w)],['edit','Sửa tên, toạ độ',()=>editWpt(id)],['trash','Xoá',()=>delWpt(id),'r']]); }
+function showWpts(){ wptQ=''; openPanel('Điểm đánh dấu',`<div class="grid"><button class="b p" onclick="closePanel();fix?addWpt(fix):toast('Chưa có GPS')">${ic('pin')}Đánh dấu vị trí tàu</button><button class="b" onclick="addWptByCoord()">${ic('keyb')}Nhập toạ độ</button></div>
+  ${wpts.length>6?'<input type="text" placeholder="Tìm theo tên" style="margin-top:12px" oninput="wptQ=this.value;$(\'wlist\').innerHTML=wptRows()">':''}<div id="wlist">${wptRows()}</div>`); }
 
 /* ================= Đo & tạo tuyến ================= */
-function startMode(m){ closePanel(); hidePopup(); mode=m; modePts=[]; updMode(); redraw(); }
-function endMode(){ mode=null; modePts=[]; $('modebar').style.display='none'; redraw(); }
-function undoMode(){ modePts.pop(); updMode(); redraw(); }
-function updMode(){ const b=$('modebar'); if(!mode){ b.style.display='none'; return; }
-  const d=pathNm(modePts), hrs=d/(+set.planKn||6); const info=modePts.length?`${modePts.length} điểm · tổng ${fmtNm(d)}${modePts.length>1?' · ≈ '+fmtDurL(hrs)+fmtFuel(hrs):''}`:'Chạm lên hải đồ để thêm điểm';
-  b.innerHTML=`<div style="margin-bottom:8px"><b>${mode==='measure'?'📏 Đo khoảng cách':'〰 Tạo tuyến'}</b> — ${info}</div><div style="display:flex;gap:8px">`+
-    `<button class="b" onclick="undoMode()">Hoàn tác</button>`+(mode==='route'?`<button class="b p" onclick="saveRoute()">Lưu tuyến</button>`:'')+`<button class="b r" onclick="endMode()">${mode==='route'?'Huỷ':'Xong'}</button></div>`;
+function startMode(m,pts,editId){ closePanel(); hidePopup(); mode=m; modePts=(pts||[]).map(p=>({...p})); modeHist=[]; modeEdit=editId||null; updMode(); redraw(); }
+function endMode(){ mode=null; modePts=[]; modeHist=[]; modeEdit=null; $('modebar').style.display='none'; $('bmob').style.display=''; redraw(); if(follow&&!followPaused) keepVesselInView(false); }
+function pushHist(){ modeHist.push(modePts.map(p=>({...p}))); if(modeHist.length>60) modeHist.shift(); }
+function undoMode(){ if(!modeHist.length) return; modePts=modeHist.pop(); updMode(); redraw(); }
+const modeNear=(x,y,r)=>{ let b=-1,bd=r||24; modePts.forEach((p,i)=>{ const [sx,sy]=ll2s(p.lat,p.lon), d=Math.hypot(sx-x,sy-y); if(d<bd){ bd=d; b=i; } }); return b; };
+function modeMids(){ const o=[]; for(let i=1;i<modePts.length;i++){ const a=ll2s(modePts[i-1].lat,modePts[i-1].lon), b=ll2s(modePts[i].lat,modePts[i].lon); if(Math.hypot(a[0]-b[0],a[1]-b[1])>90) o.push([i,(a[0]+b[0])/2,(a[1]+b[1])/2]); } return o; }
+function modeTap(x,y){ const i=modeNear(x,y);
+  if(i>=0){ const p=modePts[i]; actSheet(p.name||'Điểm '+(i+1),fmtPos(p),[['trash','Xoá điểm này',()=>{ pushHist(); modePts.splice(i,1); updMode(); redraw(); },'r']]); return; }
+  const m=modeMids().find(m=>Math.hypot(m[1]-x,m[2]-y)<20); pushHist();
+  if(m) modePts.splice(m[0],0,s2ll(m[1],m[2])); else modePts.push(s2ll(x,y)); updMode(); redraw(); }
+function updMode(){ const b=$('modebar'); if(!mode){ b.style.display='none'; return; } $('bmob').style.display='none';
+  const d=pathNm(modePts), hrs=d/(+set.planKn||6); const info=modePts.length>1?`<b style="font-size:19px">${fmtNm(d)}</b> · ${fmtDurL(hrs)}${fmtFuel(hrs)}`:'Chạm lên hải đồ để thêm điểm';
+  b.innerHTML=`<div>${info}</div><div class="note" style="padding:3px 0 9px">${modePts.length>1?'Kéo điểm để dời, chạm dấu + để chèn, chạm vào điểm để xoá.':(mode==='measure'?'Đo khoảng cách và hướng giữa các điểm.':'Mỗi lần chạm là một điểm chuyển hướng.')}</div><div style="display:flex;gap:8px">`+
+    `<button class="b" ${modeHist.length?'':'disabled style="opacity:.4"'} onclick="undoMode()">Hoàn tác</button>`+(mode==='route'?`<button class="b" onclick="endMode()">Huỷ</button><button class="b p" style="flex:1" onclick="saveRoute()">${modeEdit?'Lưu thay đổi':'Lưu tuyến'}</button>`:'<button class="b p" style="flex:1" onclick="endMode()">Xong</button>')+`</div>`;
   b.style.display='block'; }
 function saveRoute(){ if(modePts.length<2){ toast('Cần ít nhất 2 điểm'); return; } const pts=modePts.slice();
+  const ex=modeEdit&&routes.find(r=>r.id===modeEdit);
+  if(ex){ ex.pts=pts; store.save('routes',routes); endMode(); toast('Đã lưu thay đổi'+(nav&&nav.name===ex.name?'. Chạy lại tuyến để áp dụng.':'')); return; }
   ask('Tên tuyến','Tuyến '+(routes.length+1),name=>{ routes.push({id:uid(),name,pts}); store.save('routes',routes); endMode(); toast('Đã lưu tuyến'); }); }
 /* --- Nhập tuyến bằng toạ độ từng điểm --- */
 let rdraft=null;
+function routeEdit(id){ const r=routes.find(r=>r.id===id); if(!r) return; rdraft={id,name:r.name,pts:r.pts.map(p=>({...p}))}; showRouteEntry(); }
 function routeEntry(){ rdraft={name:'Tuyến '+(routes.length+1),pts:[]}; showRouteEntry(); }
 function showRouteEntry(){ const d=rdraft;
   let h=`Tên tuyến<input id="rn" type="text" value="${esc(d.name)}">`;
-  h+=d.pts.length?d.pts.map((p,i)=>`<div class="row"><div class="g"><b>Điểm ${i+1}</b><small>${fmtPos(p)}${i?'<br>'+fmtNm(distNm(d.pts[i-1],p))+' · hướng '+fmt3(bearing(d.pts[i-1],p))+'°':''}</small></div><button class="b r" onclick="delRoutePt(${i})">Xoá</button></div>`).join(''):'<p class="note">Chưa có điểm nào. Nhập toạ độ bên dưới rồi bấm "Thêm điểm".</p>';
+  h+=d.pts.length?d.pts.map((p,i)=>`<div class="row"><div class="g"><b>${esc(p.name||'Điểm '+(i+1))}</b><small>${fmtPos(p)}${i?'<br>'+fmtNm(distNm(d.pts[i-1],p))+' · hướng '+fmt3(bearing(d.pts[i-1],p))+'°':''}</small></div><button class="icb" aria-label="Xoá điểm" onclick="delRoutePt(${i})">${ic('trash')}</button></div>`).join(''):'<p class="note">Chưa có điểm nào. Nhập toạ độ bên dưới rồi bấm "Thêm điểm".</p>';
   if(d.pts.length>1){ const th=pathNm(d.pts)/(+set.planKn||6); h+=`<p><b>Tổng chiều dài: ${fmtNm(pathNm(d.pts))}</b> · ≈ ${fmtDurL(th)} ở ${+set.planKn||6} kn${fmtFuel(th)}</p>`; }
-  h+=`<h3>Thêm điểm ${d.pts.length+1}</h3>${coordForm('rc',d.pts[d.pts.length-1])}<div class="grid"><button class="b" onclick="addRoutePt()">＋ Thêm điểm</button><button class="b p" onclick="saveRouteEntry()">💾 Lưu tuyến</button></div>`;
-  openPanel('Nhập tuyến bằng toạ độ',h); }
+  h+=`<h3>Thêm điểm ${d.pts.length+1}</h3>${coordForm('rc',d.pts[d.pts.length-1])}<div class="grid"><button class="b" onclick="addRoutePt()">Thêm điểm</button><button class="b p" onclick="saveRouteEntry()">Lưu tuyến</button></div>`;
+  openPanel(d.id?'Sửa tuyến':'Nhập tuyến bằng toạ độ',h,showRoutes); }
 function addRoutePt(){ const p=readCoord('rc'); if(!p) return; rdraft.name=$('rn').value; rdraft.pts.push(p); showRouteEntry();
   const b=document.querySelector('#panel .body'); if(b) b.scrollTop=b.scrollHeight; toast('Đã thêm điểm '+rdraft.pts.length); }
 function delRoutePt(i){ rdraft.name=$('rn').value; rdraft.pts.splice(i,1); showRouteEntry(); }
 function saveRouteEntry(){ rdraft.name=$('rn').value.trim()||rdraft.name; if(rdraft.pts.length<2){ toast('Tuyến cần ít nhất 2 điểm'); return; }
-  const r={id:uid(),name:rdraft.name,pts:rdraft.pts}; routes.push(r); store.save('routes',routes); rdraft=null; toast('Đã lưu tuyến'); fitPts(r.id,'r'); }
-function showRoutes(){ let h=`<div class="grid"><button class="b p" onclick="startMode('route')">👆 Đánh dấu trên hải đồ</button><button class="b p" onclick="routeEntry()">⌨ Nhập toạ độ từng điểm</button></div>`;
-  h+=`<div class="grid"><button class="b" onclick="routeGpxIn()">⬇ Nhập tuyến từ tệp GPX</button><button class="b" onclick="routeGpxOut()">⬆ Xuất tuyến ra tệp GPX</button></div>`;
-  h+=`<label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px">Tốc độ trung bình tàu <input type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="${+set.planKn||6}" style="width:80px" onchange="const v=parseFloat(this.value);if(v>0){set.planKn=v;saveSet();showRoutes();}"> kn</label><p class="note" style="margin-top:0">Dùng để tính thời gian${set.own.fuelLph>0?' & nhiên liệu ('+set.own.fuelLph+' L/h)':''} khi lập tuyến và khi tàu đứng yên.</p>`;
-  h+=routes.length?routes.map(r=>{ const hrs=pathNm(r.pts)/(+set.planKn||6); return `<div class="row"><input type="checkbox" style="width:22px;height:22px" ${r.show!==false?'checked':''} onchange="togRoute('${r.id}',this.checked)"><div class="g" onclick="fitPts('${r.id}','r')"><b>${esc(r.name)}</b><small>${r.pts.length} điểm · ${fmtNm(pathNm(r.pts))} · ≈ ${fmtDurL(hrs)} ở ${+set.planKn||6} kn${fmtFuel(hrs)}</small></div><button class="b" onclick="navRoute('${r.id}')">Chạy</button><button class="b" onclick="navRoute('${r.id}',1)">Ngược</button><button class="b r" onclick="delRoute('${r.id}')">Xoá</button></div>`; }).join(''):'<p class="note">Chưa có tuyến nào.</p>';
+  let r=rdraft.id&&routes.find(x=>x.id===rdraft.id); if(r){ r.name=rdraft.name; r.pts=rdraft.pts; } else { r={id:uid(),name:rdraft.name,pts:rdraft.pts}; routes.push(r); } store.save('routes',routes); rdraft=null; toast('Đã lưu tuyến'); fitPts(r.id,'r'); }
+function showRoutes(){ const kn=+set.planKn||6;
+  let h=`<div class="grid"><button class="b p" onclick="startMode('route')">${ic('route')}Vẽ trên hải đồ</button><button class="b" onclick="routeEntry()">${ic('keyb')}Nhập toạ độ</button></div>`;
+  h+=routes.length?routes.map(r=>{ const L=pathNm(r.pts), hrs=L/kn; return `<div class="row"><div class="g" onclick="fitPts('${r.id}','r')" ${r.show===false?'style="opacity:.55"':''}><b>${esc(r.name)}</b><small>${fmtNm(L)} · ${fmtDurL(hrs)}${fmtFuel(hrs)} · ${r.pts.length} điểm${r.show===false?' · đang ẩn':''}</small></div><button class="b p" onclick="navRoute('${r.id}')">Chạy</button><button class="icb" aria-label="Thao tác khác" onclick="routeMenu('${r.id}')">${ic('more')}</button></div>`; }).join(''):'<p class="note">Chưa có tuyến nào. Vẽ trực tiếp trên hải đồ hoặc nhập từ tệp GPX.</p>';
+  h+=`<div class="card-grp" style="margin-top:16px"><div class="cg-row tap" onclick="askPlanKn()"><div class="lbl">Tốc độ dự kiến<small>Để tính thời gian${set.own.fuelLph>0?' và nhiên liệu ('+set.own.fuelLph+' L/giờ)':''}</small></div><span class="val">${kn} kn</span><span class="ch">›</span></div></div>
+  <div class="grid"><button class="b" onclick="routeGpxIn()">${ic('down')}Nhập GPX</button><button class="b" onclick="routeGpxOut()">${ic('up')}Xuất GPX</button></div>`;
   openPanel('Tuyến đường',h); }
+function askPlanKn(){ ask('Tốc độ dự kiến (kn)',String(+set.planKn||6),v=>{ const n=parseFloat(String(v).replace(',','.')); if(n>0&&n<=60){ set.planKn=n; saveSet(); showRoutes(); } else toast('Tốc độ từ 0,5 đến 60 kn'); },'number'); }
+function routeMenu(id){ const r=routes.find(r=>r.id===id); if(!r) return; const on=r.show!==false;
+  actSheet(r.name,fmtNm(pathNm(r.pts))+' · '+r.pts.length+' điểm',[['swap','Chạy ngược chiều',()=>navRoute(id,1)],['eye',on?'Ẩn khỏi hải đồ':'Hiện trên hải đồ',()=>{ togRoute(id,!on); showRoutes(); }],
+   ['edit','Sửa trên hải đồ',()=>{ if(r.show===false) togRoute(id,true); fitPts(id,'r'); startMode('route',r.pts,id); }],['keyb','Sửa tên, toạ độ',()=>routeEdit(id)],['up','Xuất ra tệp GPX',()=>{ if(NA) NA.exportGpx(r.name.replace(/[\\/:*?"<>|]/g,'_')+'.gpx',buildGpx({r:[r]})); }],['trash','Xoá',()=>delRoute(id),'r']]); }
 function togRoute(id,v){ const r=routes.find(r=>r.id===id); if(r){ r.show=v; store.save('routes',routes); redraw(); } }
-function delRoute(id){ confirmBox('Xoá tuyến này?',()=>{ routes=routes.filter(r=>r.id!==id); store.save('routes',routes); redraw(); showRoutes(); }); }
-function navRoute(id,rev){ const r=routes.find(r=>r.id===id); if(!r) return; closePanel(); startNav(r.name,rev?r.pts.slice().reverse():r.pts.slice()); }
+function delRoute(id){ const i=routes.findIndex(r=>r.id===id); if(i<0) return; const r=routes[i]; routes=routes.filter(x=>x!==r); store.save('routes',routes); redraw();
+  const re=()=>{ if($('panel').style.display==='flex'&&$('panel').dataset.t==='Tuyến đường') showRoutes(); }; re();
+  toastUndo('Đã xoá '+r.name,()=>{ routes.splice(i,0,r); store.save('routes',routes); redraw(); re(); }); }
+/* Chặng gần tàu nhất: trả về chỉ số điểm cần tới tiếp theo và khoảng cách tới tuyến */
+function nearestLeg(pts){ let k=0, bd=Infinity; for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], L=distNm(a,b); if(L<0.001) continue; const al=alongNm(a,b,fix);
+    const d=al<=0?distNm(a,fix):(al>=L?distNm(b,fix):Math.abs(xteNm(a,b,fix))); if(d<bd-1e-6){ bd=d; k=al<=0?i-1:i; } } return {k,d:bd}; }
+function navRoute(id,rev){ const r=routes.find(r=>r.id===id); if(!r) return; const pts=rev?r.pts.slice().reverse():r.pts.slice(), go=k=>{ closePanel(); startNav(r.name,pts,k); };
+  if(fix&&pts.length>1){ const n=nearestLeg(pts);
+    if(n.k>0) return actSheet('Bắt đầu từ đâu?','Tàu đang ở giữa tuyến, cách tuyến '+fmtNm(n.d),[['go',`Từ chỗ tàu, tới điểm ${n.k+1} (còn ${fmtNm(distNm(fix,pts[n.k])+pathNm(pts.slice(n.k)))})`,()=>go(n.k)],['redo',`Từ điểm đầu (còn ${fmtNm(distNm(fix,pts[0])+pathNm(pts))})`,()=>go(0)]]); }
+  go(0); }
 function fitPts(id,kind){ const o=kind==='r'?routes.find(r=>r.id===id):tracks.find(t=>t.id===id); if(!o||!o.pts.length) return;
   const ps=o.pts.map(p=>Array.isArray(p)?{lat:p[0],lon:p[1]}:p); fitBounds([Math.min(...ps.map(p=>p.lon)),Math.min(...ps.map(p=>p.lat)),Math.max(...ps.map(p=>p.lon)),Math.max(...ps.map(p=>p.lat))]); closePanel(); }
 function fitBounds(b){ disableFollow(true); const x0=lon2x(b[0]),x1=lon2x(b[2]),y0=lat2y(b[3]),y1=lat2y(b[1]);
@@ -1348,28 +1473,60 @@ function navSpeed(){ // tốc độ trung bình (~2 phút) để thời gian d�
   if(fix&&fresh(fix.t,10000)){ const now=Date.now(), dt=Math.min(10,(now-(navSogT||now))/1000); navSogT=now;
     navSog=navSog==null?fix.sog:navSog+(fix.sog-navSog)*Math.min(1,dt/120); }
   return navSog!=null&&navSog>0.5?{kn:navSog,plan:false}:{kn:+set.planKn||6,plan:true}; }
-function startNav(name,pts){ navSog=fix&&fix.sog>0.5?fix.sog:null; navSogT=Date.now(); nav={name,pts,idx:0,from:fix?{lat:fix.lat,lon:fix.lon}:null}; $('navrow').style.display='flex'; updNav(); posBanner(); redraw();
-  const L=(fix?distNm(fix,pts[0]):0)+pathNm(pts), sp=navSpeed(), hrs=L/sp.kn;
-  toast(`Bắt đầu dẫn đường: ${name} · ${fmtNm(L)} · dự kiến ${fmtDurL(hrs)}${fmtFuel(hrs)}, đến lúc ${fmtClock(hrs)} (${sp.plan?'theo '+sp.kn+' kn dự kiến':'tốc độ '+sp.kn.toFixed(1)+' kn'})`); }
-function stopNav(){ nav=null; $('navrow').style.display='none'; setAlarm('xte',null); setAlarm('wpApp',null); posBanner(); redraw(); }
+function saveNav(){ store.save('nav',nav?{name:nav.name,pts:nav.pts,idx:nav.idx,from:nav.from,t:Date.now()}:null); }
+function startNav(name,pts,k){ k=k||0; navSog=fix&&fix.sog>0.5?fix.sog:null; navSogT=Date.now();
+  // nhập tuyến giữa chừng và đang nằm trên tuyến: tính độ lệch theo chính chặng đó, còn ở xa thì theo đường thẳng từ tàu
+  const near=fix&&k>0&&Math.abs(xteNm(pts[k-1],pts[k],fix))<=(set.alm.xteNm||0.2);
+  nav={name,pts,idx:k,from:near?pts[k-1]:(fix?{lat:fix.lat,lon:fix.lon}:null)}; saveNav(); $('navrow').classList.add('on'); updNav(); posBanner(); redraw();
+  const L=(fix?distNm(fix,pts[k]):0)+pathNm(pts.slice(k)), sp=navSpeed(), hrs=L/sp.kn;
+  toast(`${name}: ${fmtNm(L)}, khoảng ${fmtDurL(hrs)}${fmtFuel(hrs)}, tới lúc ${fmtClock(hrs)}${sp.plan?' (tính theo '+sp.kn+' kn)':''}`); }
+function navGo(i){ if(!nav||i<0||i>=nav.pts.length) return; nav.idx=i; nav.from=fix?{lat:fix.lat,lon:fix.lon}:nav.pts[i-1]||null; setAlarm('wpApp',null); saveNav(); updNav(); redraw(); toast('Đi tới điểm '+(i+1)); }
+function navMenu(){ if(!nav) return; const i=nav.idx, n=nav.pts.length, tot=fix?distNm(fix,nav.pts[i])+pathNm(nav.pts.slice(i)):pathNm(nav.pts.slice(i)), sp=navSpeed();
+  actSheet(nav.name,`Còn ${fmtNm(tot)} · ${fmtDurL(tot/sp.kn)}${fmtFuel(tot/sp.kn)}${sp.plan?' · tính theo '+sp.kn+' kn':''}`,[
+   i<n-1&&['next','Bỏ qua, tới điểm '+(i+2),()=>navGo(i+1)], i>0&&['back','Quay về điểm '+i,()=>navGo(i-1)],
+   fix&&['redo','Kẻ lại đường từ vị trí tàu',()=>{ nav.from={lat:fix.lat,lon:fix.lon}; saveNav(); updNav(); redraw(); }], ['stop','Dừng dẫn đường',()=>stopNav(),'r']]); }
+function stopNav(){ nav=null; saveNav(); $('navrow').classList.remove('on'); setAlarm('xte',null); setAlarm('wpApp',null); posBanner(); redraw(); }
 function updNav(){ if(!nav) return; const t=nav.pts[nav.idx];
-  $('navname').textContent=(nav.pts.length>1?`${nav.name} (${nav.idx+1}/${nav.pts.length})`:nav.name).toUpperCase().slice(0,26);
-  if(!fix){ $('nbrg').textContent='--'; $('ndst').textContent='--'; $('nttg').textContent='--'; $('neta').textContent='--'; $('nxte').textContent='--'; return; }
+  $('navname').textContent=nav.pts.length>1?`Điểm ${nav.idx+1}/${nav.pts.length} · ${nav.name}`:nav.name;
+  if(!fix){ $('nbrg').textContent='--'; $('ndst').textContent='--'; $('nttg').textContent='Đến nơi'; $('neta').textContent='--'; $('nxte').textContent='--'; return; }
   if(!nav.from) nav.from={lat:fix.lat,lon:fix.lon};
   let d=distNm(fix,t), arrNm=Math.max(0.01,set.alm.wpArrNm||0.05);
-  if(d<arrNm){ setAlarm('wpApp',null);
-    if(nav.idx<nav.pts.length-1){ nav.from=nav.pts[nav.idx]; nav.idx++; if(set.alm.on!==false&&set.alm.wpNext!==false){ toast('Đã tới điểm '+nav.idx+', chuyển sang điểm kế'); if(NA) NA.beep(); } return updNav(); }
+  // tới điểm khi vào vòng bán kính, HOẶC đã chạy ngang qua điểm (vượt đường vuông góc) ở cự ly gần.
+  // Trước đây chỉ xét vòng bán kính: chạy lệch ngoài vòng thì app không chuyển điểm và bắt máy lái quay đầu lại.
+  const L0=distNm(nav.from,t), passed=L0>0.01&&d<=Math.max(arrNm*5,0.25)&&alongNm(nav.from,t,fix)>=L0;
+  if(d<arrNm||passed){ setAlarm('wpApp',null);
+    if(nav.idx<nav.pts.length-1){ nav.from=nav.pts[nav.idx]; nav.idx++; saveNav(); if(set.alm.on!==false&&set.alm.wpNext!==false){ toast('Đã tới điểm '+nav.idx+', chuyển sang điểm kế'); if(NA) NA.beep(); } return updNav(); }
     else { if(set.alm.on!==false&&set.alm.wpNext!==false){ toast('Đã tới đích: '+nav.name); if(NA) NA.beep(); } stopNav(); return; } }
   const appNm=Math.max(arrNm,set.alm.wpAppNm||0.2);
   setAlarm('wpApp', set.alm.wpApp&&d<=appNm ? `SẮP TỚI ĐIỂM ${nav.pts.length>1?'#'+(nav.idx+1):nav.name} (còn ${fmtNm(d)})` : null, 'warn');
   const total=d+pathNm(nav.pts.slice(nav.idx));
   $('nbrg').textContent=fmt3(bearing(fix,t)); $('ndst').textContent=(d<10?d.toFixed(2):d.toFixed(1)); 
   const sp=navSpeed(), hrs=total/sp.kn;
-  $('nttg').textContent=fmtDurL(hrs)+(sp.plan?'*':''); $('neta').textContent=fmtClock(hrs)+(sp.plan?'*':'');
-  $('nttg').parentNode.title=$('neta').parentNode.title=sp.plan?`* Tàu đang đứng: tính theo tốc độ dự kiến ${sp.kn} kn`:`Theo tốc độ trung bình ${sp.kn.toFixed(1)} kn, còn ${fmtNm(total)}`;
+  $('nttg').textContent='Còn '+(hrs>=24?fmtDurL(hrs).replace(/ \d+ phút$/,''):fmtDur(hrs).replace('g',' giờ ').replace('ph',' phút'))+(sp.plan?' *':''); $('neta').textContent=fmtClock(hrs);
+  if(Date.now()-(nav.sv||0)>60000){ nav.sv=Date.now(); saveNav(); }
+  $('neta').parentNode.title=sp.plan?`* Tàu đang đứng: tính theo tốc độ dự kiến ${sp.kn} kn`:`Theo tốc độ trung bình ${sp.kn.toFixed(1)} kn, còn ${fmtNm(total)}`;
   const legLen=distNm(nav.from,t); const x=legLen>0.01?xteNm(nav.from,t,fix):0;
-  $('nxte').textContent=Math.abs(x)<0.005?'0':(Math.abs(x)<10?Math.abs(x).toFixed(2):Math.abs(x).toFixed(1))+(x>0?' P':' T');
+  $('nxte').innerHTML=Math.abs(x)<0.005?'0':(Math.abs(x)<10?Math.abs(x).toFixed(2):Math.abs(x).toFixed(1))+(Math.abs(x)<0.005?'':(x>0?' <i>nm phải</i>':' <i>nm trái</i>'));
   setAlarm('xte', set.alm.xte&&Math.abs(x)>set.alm.xteNm ? `LỆCH ĐƯỜNG ${Math.abs(x).toFixed(2)} nm về bên ${x>0?'PHẢI':'TRÁI'}` : null); }
+
+/* ================= MOB – người rơi xuống biển =================
+   Một chạm: ghi ngay vị trí, hiện khoảng cách + hướng quay lại + thời gian. Không đụng tới tuyến đang chạy và không tự gửi lệnh cho máy lái. */
+let mob=store.load('mob');
+function mobPress(){ if(mob){ disableFollow(true); flyToCenter(lon2x(mob.lon),lat2y(mob.lat),Math.max(15,S.zoom),300); return; }
+  if(!fix){ toast('Chưa có vị trí GPS, không ghi được điểm MOB'); return; }
+  mob={lat:fix.lat,lon:fix.lon,t:Date.now(),old:!fresh(fix.t,10000)}; store.save('mob',mob); closePanel(); hidePopup(); if(NA&&NA.beep) NA.beep(); updMob(); redraw(); }
+function mobEnd(){ confirmBox('Kết thúc theo dõi người rơi xuống biển? Vị trí sẽ được lưu vào Điểm đánh dấu.',()=>{ const d=new Date(mob.t); wpts.push({id:uid(),name:'MOB '+hhmm(mob.t)+' '+d.getDate()+'/'+(d.getMonth()+1),lat:mob.lat,lon:mob.lon}); store.save('wpts',wpts); mob=null; store.save('mob',null); updMob(); redraw(); },'Kết thúc'); }
+function mobText(){ return 'MOB '+fmtPos(mob).replace(/\s+/g,' ')+' lúc '+hhmm(mob.t); }
+function mobCopy(){ const t=mobText(); try{ navigator.clipboard.writeText(t).then(()=>toast('Đã chép: '+t),()=>toast(t)); }catch(e){ toast(t); } }
+let mobSig='';
+function updMob(){ const b=$('mobbar'), bt=$('bmob'); if(!mob){ if(mobSig){ mobSig=''; b.style.display='none'; posBanner(); } return; }
+  const s=Math.max(0,Math.round((Date.now()-mob.t)/1000)), tm=(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  const big=fix?`${fmtNm(distNm(fix,mob))} · ${fmt3(bearing(fix,mob))}°`:'Mất GPS';
+  if(!mobSig){ mobSig='1'; b.innerHTML=`<b>NGƯỜI RƠI XUỐNG BIỂN</b> <span id="mobt"></span><div class="big" id="mobd"></div><div style="font-size:13px;margin-bottom:8px">${fmtPos(mob)}${mob.old?' (vị trí GPS cũ)':''}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" onclick="mobCopy()">Chép toạ độ</button><button class="mini" onclick="mobEnd()">Kết thúc</button></div>`; b.style.display='block'; posBanner(); }
+  $('mobt').textContent=tm; $('mobd').textContent=big; }
+setInterval(()=>{ if(mob) updMob(); },1000);
+function drawMob(){ if(!mob) return; const [x,y]=ll2s(mob.lat,mob.lon); if(fix) line([fix,mob],'#c62828',2.5,[8,6]);
+  dot(x,y,13,'rgba(198,40,40,.9)','#fff'); ctx.font='800 10px system-ui,sans-serif'; ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText('MOB',x,y+3.5); ctx.textAlign='left'; }
 
 /* ================= Báo động & Cảnh báo chung ================= */
 let bannerHtml='', betterChartTarget=null;
@@ -1381,12 +1538,14 @@ function setAlarm(key,msg,level){
   } else if(alm[key]) delete alm[key]; else return;
   renderAlarms();
 }
-function renderAlarms(){ const keys=Object.keys(alm), b=$('banner');
+function renderAlarms(){ const keys=Object.keys(alm), b=$('banner'), off=$('almoff');
+  if(off){ const o=set.alm.on===false; if(!off.firstChild) off.innerHTML=ic('belloff')+'Báo động đang tắt'; if((off.style.display==='flex')!==o){ off.style.display=o?'flex':'none'; posBanner(); } }
   if(set.alm.on===false||!keys.length){ b.style.display='none'; bannerHtml=''; if(soundOn){ soundOn=false; if(NA) NA.alarm(false); } return; }
   const hasReal=keys.some(k=>alm[k].level!=='warn');
   const want=keys.some(k=>!alm[k].ack&&alm[k].level!=='warn');
-  const h=keys.map(k=>`<div>${alm[k].level==='warn'?'⚡':'⚠'} ${esc(alm[k].msg)}</div>`).join('')+
-    `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${want?'<button class="b" onclick="ackAlarms()">🔕 Tắt còi</button>':''}${alm.betterChart?'<button class="b p" onclick="zoomBetterChart()">🔍 Phóng to</button>':''}<button class="b" onclick="showAlarms()">Cài đặt</button>${alm.anchor?'<button class="b" onclick="clearAnchor()">Huỷ neo</button>':''}</div>`;
+  const mini=hasReal&&!want;
+  const h=mini?`<div onclick="showAlarms(showMenu)">${keys.filter(k=>alm[k].level!=='warn').map(k=>`<div>${esc(alm[k].msg)}</div>`).join('')}</div>`:keys.map(k=>`<div>${esc(alm[k].msg)}</div>`).join('')+
+    `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${want?'<button class="b" onclick="ackAlarms()">Tắt còi</button>':''}${alm.betterChart?'<button class="b p" onclick="zoomBetterChart()">Phóng to</button>':''}<button class="b" onclick="showAlarms()">Cài báo động</button>${alm.anchor?'<button class="b" onclick="showAnchor()">Canh neo</button>':''}</div>`;
   if(h!==bannerHtml){ b.innerHTML=h; bannerHtml=h; }
   b.classList.toggle('ack',hasReal&&!want);
   b.classList.toggle('warn',!hasReal);
@@ -1395,7 +1554,9 @@ function renderAlarms(){ const keys=Object.keys(alm), b=$('banner');
 function checkSysAlarms(){
   const A=set.alm, now=Date.now();
   // 1. Mất GPS chính (sau khi đã từng bắt được GPS và mất >15 giây)
-  setAlarm('gpsFail', A.gpsFail&&hadFix&&(!fix||!fresh(fix.t,15000)) ? 'MẤT TÍN HIỆU GPS (>15 giây)' : null, 'alarm');
+  setAlarm('gpsFail', (A.gpsFail||anchor)&&hadFix&&(!fix||!fresh(fix.t,15000)) ? 'MẤT TÍN HIỆU GPS (>15 giây)' : null, 'alarm');
+  // 1b. Nước cạn (máy đo sâu qua NMEA)
+  setAlarm('shallow', A.shallow&&fresh(ship.depthT,10000)&&ship.depth!=null&&ship.depth<(A.shallowM||3) ? `NƯỚC CẠN: ${ship.depth.toFixed(1)} m (dưới ${A.shallowM||3} m)` : null, 'alarm');
   // 2. Mất kết nối NMEA/AIS đang bật
   let lostConn=null;
   if(A.connLost){ for(const c of set.conns){ if(!c.on) continue;
@@ -1433,10 +1594,10 @@ function posBanner(){
   const leftX=(cpOn&&wide)?(10+(cp.offsetWidth||162)+12):10;
   let y=tH+10;
   if(cpOn&&!wide) y+=(cp.offsetHeight||156)+8;
-  const fb=$('followbar'), bn=$('banner'), dl=$('dlbox');
-  if(fb){ fb.style.left=leftX+'px'; fb.style.maxWidth=`calc(100% - ${leftX+68}px)`; if(fb.style.display==='flex'){ fb.style.top=y+'px'; y+=fb.offsetHeight+6; } }
-  if(bn){ bn.style.left=leftX+'px'; bn.style.top=y+'px'; }
-  if(dl){ dl.style.left=leftX+'px'; dl.style.top=(bn&&bn.style.display==='block'?y+bn.offsetHeight+6:y)+'px'; } }
+  // xếp lần lượt từ trên xuống, không thanh nào che thanh nào: MOB → báo động → báo động đang tắt → bám tàu → tải hải đồ
+  for(const [id,on] of [['mobbar','block'],['banner','block'],['almoff','flex'],['followbar','flex'],['dlbox','flex']]){ const e=$(id); if(!e) continue;
+    e.style.left=leftX+'px'; if(id==='followbar') e.style.maxWidth=`calc(100% - ${leftX+68}px)`;
+    if(e.style.display===on){ e.style.top=y+'px'; y+=e.offsetHeight+6; } } }
 function ackAlarms(){ for(const k in alm) alm[k].ack=true; renderAlarms(); }
 
 /* --- CPA / TCPA với tàu AIS (mặt phẳng cục bộ, đơn vị hải lý & hải lý/giờ) --- */
@@ -1457,69 +1618,93 @@ window.onBgTick=function(){ bgTickN++;
   try{ if(apTimer&&Date.now()-apLastT>900) apSend(); }catch(e){}
   if(bgTickN%2===0){ try{ checkSysAlarms(); }catch(e){} }
   if(bgTickN%3===0){ try{ if(ais.size) checkCpa(); }catch(e){} } };
+const isSart=(id,a)=>/^97[024]/.test(fmtMmsi(id))&&a.nav===14;    // AIS-SART, phao MOB cá nhân, EPIRB đang phát thật (15 = thử máy)
 function checkCpa(){ const now=Date.now(), seen=new Set();
-  const AO=set.aiso; for(const [id,a] of ais){ a.risk=false; if(a.aton||now-a.t>Math.max(0.5,AO.lostMin)*60000) continue; const c=cpaOf(a); if(!c) continue;
+  for(const [id,a] of ais) if(isSart(id,a)&&a.lat!=null&&now-a.t<600000){ seen.add('sart_'+id); setAlarm('sart_'+id,'TÍN HIỆU CỨU NẠN AIS'+(fix?`: cách ${fmtNm(distNm(fix,a))}, hướng ${fmt3(bearing(fix,a))}°`:'')); }
+  const AO=set.aiso; for(const [id,a] of ais){ a.risk=false; if(a.aton||isSart(id,a)||now-a.t>Math.max(0.5,AO.lostMin)*60000) continue; const c=cpaOf(a); if(!c) continue;
     if(AO.rangeOn&&c.range>AO.rangeNm) continue; if(AO.ignAnch&&((a.sog!=null&&a.sog<AO.anchKn)||a.nav===1||a.nav===5)) continue;
     if(set.alm.cpa&&c.rel>0.5&&c.tcpa>=0&&c.tcpa<=set.alm.tcpaMin&&c.cpa<=set.alm.cpaNm){ a.risk=true; seen.add('cpa_'+id);
       setAlarm('cpa_'+id,`NGUY CƠ ĐÂM VA: ${a.name||'MMSI '+fmtMmsi(id)} – CPA ${c.cpa.toFixed(2)} nm sau ${Math.round(c.tcpa)} phút, P.vị ${fmt3(bearing(fix,a))}°`); } }
-  for(const k of Object.keys(alm)) if(k.startsWith('cpa_')&&!seen.has(k)) setAlarm(k,null); }
+  for(const k of Object.keys(alm)) if((k.startsWith('cpa_')||k.startsWith('sart_'))&&!seen.has(k)) setAlarm(k,null); }
 setInterval(()=>{ if(ais.size){ checkCpa(); redraw(); } },3000);
 
 const tgHtml=(chk,onch)=>`<label class="tg"><input type="checkbox" ${chk?'checked':''} onchange="${onch}"><span></span></label>`;
 function togAlm(k,v){ set.alm[k]=!!v; saveSet();
   if(!v){ if(k==='xte') setAlarm('xte',null); if(k==='gpsFail') setAlarm('gpsFail',null); if(k==='connLost') setAlarm('connLost',null);
-    if(k==='gpsAcc') setAlarm('gpsAcc',null); if(k==='wpApp') setAlarm('wpApp',null); if(k==='betterChart') setAlarm('betterChart',null);
+    if(k==='gpsAcc') setAlarm('gpsAcc',null); if(k==='wpApp') setAlarm('wpApp',null); if(k==='betterChart') setAlarm('betterChart',null); if(k==='shallow') setAlarm('shallow',null);
     if(k==='cpa') for(const x of Object.keys(alm)) if(x.startsWith('cpa_')) setAlarm(x,null); }
   checkCpa(); updNav(); checkSysAlarms(); renderAlarms(); redraw(); showAlarms(); }
 function setAlmNum(k,val,def,min){ const v=parseFloat(String(val).replace(',','.')); set.alm[k]=isFinite(v)&&v>=min?v:def; saveSet();
   checkCpa(); updNav(); checkSysAlarms(); redraw(); }
-function togAnchor(el){
-  if(!el.checked){ clearAnchor(); showAlarms(); return; }
-  el.checked=false;
-  setAnchor();
-}
-function showAlarms(){ const A=set.alm, on=A.on!==false;
-  openPanel('Báo động & Cảnh báo',`
-  <div class="card-grp">
-    <div class="cg-row"><div class="lbl"><b>Giám sát báo động</b><small>${on?'Đang kích hoạt còi & hiển thị cảnh báo':'Đã tạm tắt toàn bộ báo động'}</small></div>${tgHtml(on,'togAlm(\'on\',this.checked)')}</div>
+
+let almBack=null;
+function showAlarms(back){ if(typeof back==='function') almBack=back; const A=set.alm, on=A.on!==false;
+  const sw=(k,l,sub,v)=>`<div class="cg-row"><div class="lbl">${l}<small>${sub}</small></div>${tgHtml(v===undefined?A[k]:v,`togAlm('${k}',this.checked)`)}</div>`;
+  const num=(k,pre,suf,def,min,st)=>`<span>${pre}</span><input type="number" inputmode="decimal" step="${st}" value="${A[k]||def}" onchange="setAlmNum('${k}',this.value,${def},${min})"><span>${suf}</span>`;
+  openPanel('Báo động',`
+  <div class="card-grp"><div class="cg-row"><div class="lbl"><b>Báo động</b><small>${on?'Đang bật':'Đang tắt toàn bộ: không có còi, không có cảnh báo'}</small></div>${tgHtml(on,"togAlm('on',this.checked)")}</div>
+  ${NA&&NA.bgMode?`<div class="cg-row"><div class="lbl">Chạy nền khi tắt màn hình<small>Giữ GPS, AIS và còi báo hoạt động</small></div>${tgHtml(set.bg!==false,'setBg(this.checked)')}</div>`:''}</div>
+  <div style="${on?'':'opacity:.5'}">
+  <div class="mgl">Nguy hiểm (còi kêu đến khi bấm tắt)</div><div class="card-grp">
+    ${sw('cpa','Nguy cơ đâm va','Tàu AIS sẽ đi qua quá gần')}
+    ${A.cpa?`<div class="cg-sub">${num('cpaNm','Gần hơn','nm, trong vòng',2,0.05,0.1)}${num('tcpaMin','','phút',15,1,1)}</div>`:''}
+    <div class="cg-row tap" onclick="showAnchor()"><div class="lbl">Trôi neo<small>${anchor?'Đang canh, bán kính '+anchor.r+' m':'Đặt vòng canh khi thả neo'}</small></div><span class="ch">›</span></div>
+    ${sw('shallow','Nước cạn','Cần máy đo sâu nối qua NMEA')}
+    ${A.shallow?`<div class="cg-sub">${num('shallowM','Độ sâu dưới','mét',3,0.3,0.5)}</div>`:''}
+    ${sw('xte','Lệch tuyến','Khi đang chạy theo tuyến')}
+    ${A.xte?`<div class="cg-sub">${num('xteNm','Lệch quá','nm',0.2,0.01,0.05)}</div>`:''}
+    ${sw('gpsFail','Mất GPS','Quá 15 giây không có vị trí')}
+    ${sw('connLost','Mất kết nối thiết bị','AIS, NMEA đang bật mà không có dữ liệu')}
   </div>
-  <h3>🚨 Báo động</h3>
-  <div class="card-grp" style="${on?'':'opacity:.55'}">
-    <div class="cg-row"><div class="lbl">Mất tín hiệu GPS chính<small>Báo khi mất GPS quá 15 giây</small></div>${tgHtml(A.gpsFail,'togAlm(\'gpsFail\',this.checked)')}</div>
-    <div class="cg-row"><div class="lbl">Mất kết nối thiết bị<small>Báo khi cổng NMEA/AIS mất tín hiệu</small></div>${tgHtml(A.connLost,'togAlm(\'connLost\',this.checked)')}</div>
-    <div class="cg-row"><div class="lbl">Canh neo (Anchor Watch)<small>${anchor?'Đang canh, bán kính '+anchor.r+' m':'Đặt vòng canh trôi neo tại vị trí tàu'}</small></div>${tgHtml(!!anchor,'togAnchor(this)')}</div>
-    <div class="cg-row"><div class="lbl">Lệch đường đi (XTD)<small>Báo khi chạy theo tuyến bị lệch hướng</small></div>${tgHtml(A.xte,'togAlm(\'xte\',this.checked)')}</div>
-    ${A.xte?`<div class="cg-sub"><span>Lệch quá</span><input type="number" inputmode="decimal" step="0.05" value="${A.xteNm}" onchange="setAlmNum('xteNm',this.value,0.2,0.01)"><span>hải lý (nm)</span></div>`:''}
-    <div class="cg-row"><div class="lbl">Nguy cơ đâm va (CPA - TCPA)<small>Báo khi có tàu AIS cắt gần</small></div>${tgHtml(A.cpa,'togAlm(\'cpa\',this.checked)')}</div>
-    ${A.cpa?`<div class="cg-sub"><span>CPA &lt;</span><input type="number" inputmode="decimal" step="0.1" value="${A.cpaNm}" onchange="setAlmNum('cpaNm',this.value,2,0.05)"><span>nm · TCPA &lt;</span><input type="number" inputmode="decimal" step="1" value="${A.tcpaMin}" onchange="setAlmNum('tcpaMin',this.value,15,1)"><span>phút</span></div>`:''}
-  </div>
-  <h3>⚡ Cảnh báo</h3>
-  <div class="card-grp" style="${on?'':'opacity:.55'}">
-    <div class="cg-row"><div class="lbl">GPS độ chính xác thấp<small>Cảnh báo khi sai số GPS cao hoặc HDOP &gt; 4</small></div>${tgHtml(A.gpsAcc,'togAlm(\'gpsAcc\',this.checked)')}</div>
-    ${A.gpsAcc?`<div class="cg-sub"><span>Sai số lớn hơn</span><input type="number" inputmode="numeric" step="5" value="${A.gpsAccM||30}" onchange="setAlmNum('gpsAccM',this.value,30,5)"><span>mét</span></div>`:''}
-    <div class="cg-row"><div class="lbl">Sắp tới điểm (Waypoint)<small>Cảnh báo trước khi đến điểm chuyển hướng</small></div>${tgHtml(A.wpApp,'togAlm(\'wpApp\',this.checked)')}</div>
-    ${A.wpApp?`<div class="cg-sub"><span>Báo trước khi còn</span><input type="number" inputmode="decimal" step="0.05" value="${A.wpAppNm||0.2}" onchange="setAlmNum('wpAppNm',this.value,0.2,0.02)"><span>hải lý</span></div>`:''}
-    <div class="cg-row"><div class="lbl">Chuyển sang điểm kế tiếp<small>Thông báo + tiếng bíp khi qua điểm</small></div>${tgHtml(A.wpNext!==false,'togAlm(\'wpNext\',this.checked)')}</div>
-    <div class="cg-sub"><span>Bán kính tới điểm</span><input type="number" inputmode="decimal" step="0.01" value="${A.wpArrNm||0.05}" onchange="setAlmNum('wpArrNm',this.value,0.05,0.01)"><span>hải lý</span></div>
-    <div class="cg-row"><div class="lbl">Phóng to xem hải đồ chi tiết hơn<small>Nhắc khi vùng đang xem có hải đồ tỷ lệ lớn hơn</small></div>${tgHtml(A.betterChart,'togAlm(\'betterChart\',this.checked)')}</div>
-  </div>
-  <p class="note">Báo động đỏ sẽ phát còi liên tục đến khi bấm Tắt còi. Cảnh báo vàng chỉ hiển thị và báo 1 tiếng bíp nhẹ. CPA/TCPA yêu cầu có GPS và dữ liệu AIS.</p>`,showSettings); }
+  <div class="mgl">Nhắc nhở (một tiếng bíp)</div><div class="card-grp">
+    ${sw('wpApp','Sắp tới điểm chuyển hướng','Khi chạy theo tuyến')}
+    ${A.wpApp?`<div class="cg-sub">${num('wpAppNm','Báo khi còn','nm',0.2,0.02,0.05)}</div>`:''}
+    ${sw('wpNext','Đã qua điểm, chuyển điểm kế','',A.wpNext!==false)}
+    <div class="cg-sub">${num('wpArrNm','Coi là tới điểm khi còn','nm',0.05,0.01,0.01)}</div>
+    ${sw('gpsAcc','GPS kém chính xác','')}
+    ${A.gpsAcc?`<div class="cg-sub">${num('gpsAccM','Sai số lớn hơn','mét',30,5,5)}</div>`:''}
+    ${sw('betterChart','Có hải đồ chi tiết hơn','Nhắc phóng to')}
+  </div></div>`,almBack||showSettings); }
 
 /* ================= Vết đi ================= */
 function toggleRec(){ if(rec){ if(rec.pts.length>1){ const d=new Date(); tracks.push({id:uid(),name:'Vết '+d.toLocaleDateString('vi-VN')+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}),pts:rec.pts}); store.save('tracks',tracks); toast('Đã lưu vết đi'); } else toast('Vết quá ngắn, không lưu');
     rec=null; store.save('rec',null); } else { rec={pts:[]}; store.save('rec',rec); toast('Đang ghi vết đi'); }
   showTracks(); redraw(); }
-function showTracks(){ let h=`<div class="grid"><button class="b ${rec?'r':'p'}" onclick="toggleRec()">${rec?'■ Dừng & lưu ('+fmtNm(pathNm(rec.pts.map(p=>({lat:p[0],lon:p[1]}))))+')':'● Bắt đầu ghi vết'}</button></div>`;
-  h+=tracks.length?tracks.map(t=>`<div class="row"><input type="checkbox" style="width:22px;height:22px" ${t.show!==false?'checked':''} onchange="togTrack('${t.id}',this.checked)"><div class="g" onclick="fitPts('${t.id}','t')"><b>${esc(t.name)}</b><small>${fmtNm(pathNm(t.pts.map(p=>({lat:p[0],lon:p[1]}))))} · ${t.pts.length} điểm</small></div><button class="b r" onclick="delTrack('${t.id}')">Xoá</button></div>`).join(''):'<p class="note">Chưa có vết nào được lưu.</p>';
-  h+='<p class="note">Vết chỉ được ghi khi app đang mở trên màn hình (màn hình luôn sáng khi app chạy).</p>';
+function showTracks(){ const len=t=>pathNm(t.pts.map(p=>({lat:p[0],lon:p[1]})));
+  let h=`<div class="grid"><button class="b ${rec?'r':'p'}" style="grid-column:span 2" onclick="toggleRec()">${rec?ic('stop')+'Dừng và lưu ('+fmtNm(len(rec))+')':ic('rec')+'Bắt đầu ghi vết'}</button></div>`;
+  h+=tracks.length?tracks.slice().reverse().map(t=>`<div class="row"><div class="g" onclick="fitPts('${t.id}','t')" ${t.show===false?'style="opacity:.55"':''}><b>${esc(t.name)}</b><small>${fmtNm(len(t))}${trkDur(t)}${t.show===false?' · đang ẩn':''}</small></div><button class="icb" aria-label="Thao tác khác" onclick="trackMenu('${t.id}')">${ic('more')}</button></div>`).join(''):'<p class="note">Chưa có vết nào được lưu.</p>';
+  if(NA&&NA.bgMode&&set.bg===false) h+='<p class="note">Chạy nền đang tắt: tắt màn hình thì vết sẽ bị đứt đoạn. Bật ở Báo động.</p>';
   openPanel('Vết đi',h); }
+function trkDur(t){ const a=t.pts[0], b=t.pts[t.pts.length-1]; if(!a||!b||!a[2]||!(b[2]>a[2])) return ''; const h=(b[2]-a[2])/3600000, kn=pathNm(t.pts.map(p=>({lat:p[0],lon:p[1]})))/h; return ' · '+fmtDurL(h)+(isFinite(kn)?' · TB '+kn.toFixed(1)+' kn':''); }
+function trackMenu(id){ const t=tracks.find(t=>t.id===id); if(!t) return; const on=t.show!==false;
+  actSheet(t.name,fmtNm(pathNm(t.pts.map(p=>({lat:p[0],lon:p[1]})))),[['eye','Xem trên hải đồ',()=>fitPts(id,'t')],['eye',on?'Ẩn khỏi hải đồ':'Hiện trên hải đồ',()=>{ togTrack(id,!on); showTracks(); }],
+   ['redo','Chạy ngược về theo vết này',()=>{ const p=simplifyPts(t.pts.map(q=>({lat:q[0],lon:q[1]})).reverse(),0.02); closePanel(); startNav('Về theo '+t.name,p); }],
+   ['edit','Đổi tên',()=>ask('Tên vết',t.name,v=>{ t.name=v; store.save('tracks',tracks); showTracks(); })],['trash','Xoá',()=>delTrack(id),'r']]); }
 function togTrack(id,v){ const t=tracks.find(t=>t.id===id); if(t){ t.show=v; store.save('tracks',tracks); redraw(); } }
-function delTrack(id){ confirmBox('Xoá vết này?',()=>{ tracks=tracks.filter(t=>t.id!==id); store.save('tracks',tracks); redraw(); showTracks(); }); }
+function delTrack(id){ const i=tracks.findIndex(t=>t.id===id); if(i<0) return; const t=tracks[i]; tracks=tracks.filter(x=>x!==t); store.save('tracks',tracks); redraw();
+  const re=()=>{ if($('panel').style.display==='flex'&&$('panel').dataset.t==='Vết đi') showTracks(); }; re();
+  toastUndo('Đã xoá '+t.name,()=>{ tracks.splice(i,0,t); store.save('tracks',tracks); redraw(); re(); }); }
 
 /* ================= Báo động neo ================= */
-function setAnchor(){ if(!fix){ toast('Chưa có GPS'); return; } ask('Bán kính báo động neo (mét)','50',v=>{ const r=Math.max(10,parseFloat(v)||50); anchor={lat:fix.lat,lon:fix.lon,r}; store.save('anchor',anchor); closePanel(); redraw(); toast('Đã đặt báo động neo '+r+' m'); },'number'); }
+const ancTrk=[]; let ancMax=0;
+function setAnchor(r,bow){ if(!fix||!fresh(fix.t,10000)){ toast('Chưa có vị trí GPS mới, chưa canh neo được'); return; } r=Math.max(10,+r||50); set.ancR=r;
+  let p={lat:fix.lat,lon:fix.lon}; bow=Math.max(0,Math.min(500,+bow||0)); const hd=fix.hdg; set.ancBow=bow;
+  if(bow>0&&hd!=null) p={lat:p.lat+bow/1852/60*Math.cos(hd*D2R),lon:p.lon+bow/1852/60*Math.sin(hd*D2R)/Math.cos(p.lat*D2R)};
+  anchor={lat:p.lat,lon:p.lon,r,t:Date.now()}; ancTrk.length=0; ancMax=0; store.save('anchor',anchor);
+  if(set.alm.on===false){ set.alm.on=true; toast('Đã bật lại báo động để canh neo'); } saveSet(); checkAnchor(); redraw(); showAnchor(); }
+function setAncR(v){ v=+v; const e=$('ancr'); if(e) e.textContent=v+' m'; set.ancR=v; if(anchor){ anchor.r=v; store.save('anchor',anchor); checkAnchor(); redraw(); } saveSetSoon(); }
+function ancLive(){ if(!anchor) return ''; const d=fix?Math.round(distNm(anchor,fix)*1852):null, bad=d!=null&&d>anchor.r;
+  return `<div class="bignum" style="color:${bad?'#ff8a80':'#7ee787'}">${d!=null?d+' m':'--'}</div><div class="note" style="padding-top:2px">${bad?'Tàu đã ra ngoài vòng canh':'cách điểm neo, trong vòng '+anchor.r+' m'} · xa nhất ${Math.round(ancMax)} m${anchor.t?' · canh từ '+hhmm(anchor.t):''}</div>`; }
+function showAnchor(){ const r=anchor?anchor.r:(set.ancR||50), hd=fix&&fix.hdg!=null;
+  openPanel('Canh neo',(anchor?`<div class="card-grp" style="padding:12px 14px" id="ancl">${ancLive()}</div>`:'<p class="note" style="font-size:14px">Bấm bắt đầu ngay khi thả neo. Tàu trôi ra ngoài vòng canh thì còi báo liên tục, kể cả khi tắt màn hình.</p>')+`
+  <div class="card-grp"><div class="sld-box"><div class="sld-top"><span>Bán kính vòng canh</span><span class="sv" id="ancr">${r} m</span></div><div class="sld-ctl"><input type="range" min="10" max="500" step="5" value="${r}" oninput="setAncR(this.value)"></div></div>
+  ${!anchor&&hd?`<div class="cg-sub"><span>Neo nằm trước mũi tàu</span><input id="ancb" type="number" inputmode="numeric" min="0" max="500" value="${set.ancBow||0}"><span>m (0 = ngay dưới tàu)</span></div>`:''}</div>
+  ${set.bg===false&&NA&&NA.bgMode?`<div class="card-grp"><div class="cg-row"><div class="lbl">Chạy nền khi tắt màn hình<small>Đang tắt: tắt màn hình thì không còn canh neo</small></div>${tgHtml(false,'setBg(this.checked)')}</div></div>`:''}
+  <div class="grid">${anchor?`<button class="b" onclick="setAnchor(set.ancR)">Đặt lại tâm tại tàu</button><button class="b r" onclick="clearAnchor()">Kết thúc</button>`:`<button class="b p" style="grid-column:span 2" onclick="setAnchor($('ancr').textContent.replace(/\D/g,''),$('ancb')?$('ancb').value:0)">${ic('anchor')}Bắt đầu canh neo</button>`}</div>`); }
+setInterval(()=>{ const e=$('ancl'); if(e&&anchor) e.innerHTML=ancLive(); },1000);
 function clearAnchor(){ anchor=null; store.save('anchor',null); setAlarm('anchor',null); closePanel(); redraw(); }
-function checkAnchor(){ if(!anchor||!fix) return; const d=distNm(anchor,fix)*1852;
+function checkAnchor(){ if(!anchor||!fix) return; const d=distNm(anchor,fix)*1852; if(d>ancMax) ancMax=d;
+  const l=ancTrk[ancTrk.length-1]; if(!l||distNm(l,fix)*1852>3){ ancTrk.push({lat:fix.lat,lon:fix.lon}); if(ancTrk.length>400) ancTrk.shift(); }
   setAlarm('anchor', d>anchor.r ? `TRÔI NEO! Cách điểm neo ${Math.round(d)} m` : null); }
 
 /* ================= Hải đồ (MBTiles, KAP, SQLiteDB) ================= */
@@ -1527,42 +1712,25 @@ function refreshCharts(){ try{ charts = NA ? JSON.parse(NA.listCharts()) : []; }
 window.onChartsChanged=function(newId){ refreshCharts(); if(newId){ set.charts[newId]=true; saveSet(); const c=charts.find(c=>c.id===newId); if(c){ if(c.bounds) fitBounds(c.bounds); if(S.zoom<c.minzoom){ S.zoom=c.minzoom; redraw(); } } } if($('panel').style.display==='flex'&&$('panel').dataset.t==='Hải đồ') showLayers(); };
 window.onImportProgress=function(pct,name){ toast('Đang chèn '+name+'… '+pct+'%'); };
 window.onToast=toast;
-function showLayers(){ let h=`<label class="sw"><input type="checkbox" ${set.osm?'checked':''} onchange="set.osm=this.checked;saveSet();redraw()">Bản đồ nền OpenStreetMap</label>
-  <label class="sw"><input type="checkbox" ${set.sea?'checked':''} onchange="set.sea=this.checked;saveSet();redraw()">Phao tiêu, đèn biển (OpenSeaMap)</label>
-  <label class="sw"><input type="checkbox" ${set.night?'checked':''} onchange="set.night=this.checked;saveSet();applyNight()">Chế độ ban đêm</label>
-  <label class="sw"><input type="checkbox" ${set.tideBox!==false?'checked':''} onchange="setTideBox(this.checked)">Hiện thủy triều trên hải đồ (tự tải khi có mạng)</label>
-  <h3 style="margin:14px 0 4px">🎯 Tự động bám tàu (Follow)</h3>
-  <div class="cl">Chế độ giữ tàu trên màn hình</div><select onchange="set.followMode=this.value;saveSet();if(follow&&!followPaused)keepVesselInView(true)">
-   <option value="lock" ${set.followMode!=='edge'?'selected':''}>Khoá bám liên tục (giữ tàu luôn trong tầm mắt)</option>
-   <option value="edge" ${set.followMode==='edge'?'selected':''}>Tự nhảy khi tàu sắp ra mép màn hình (đỡ rung hải đồ)</option></select>
-  <label class="sw"><input type="checkbox" ${set.followLookAhead!==false?'checked':''} onchange="set.followLookAhead=this.checked;saveSet();if(follow&&!followPaused)keepVesselInView(true)">Nhìn trước hướng chạy (mở rộng tầm nhìn phía mũi tàu)</label>
-  <div class="cl">Tự quay lại bám tàu sau khi kéo tay xem chỗ khác</div><select onchange="set.followReturnSec=+this.value;saveSet()">
-   <option value="10" ${+set.followReturnSec===10?'selected':''}>Sau 10 giây</option>
-   <option value="15" ${(+set.followReturnSec||15)===15&&set.followReturnSec!==0?'selected':''}>Sau 15 giây (khuyên dùng)</option>
-   <option value="30" ${+set.followReturnSec===30?'selected':''}>Sau 30 giây</option>
-   <option value="0" ${set.followReturnSec===0?'selected':''}>Tắt (kéo tay sẽ tắt luôn bám tàu)</option></select>
-  <div class="cl" style="margin-top:10px">Hiển thị toạ độ</div><select onchange="set.fmt=this.value;saveSet();if(fix)$('pos').innerHTML=fmtPos2(fix)"><option value="dms" ${set.fmt!=='dm'?'selected':''}>Độ° phút' giây" (10°21'30.0"N)</option><option value="dm" ${set.fmt==='dm'?'selected':''}>Độ° phút' thập phân (10°21.500'N)</option></select>
-  <p class="note">Hai lớp trên cần mạng lần đầu; các vùng đã xem được lưu lại để dùng khi ra khơi.</p>
-  <div class="cl" style="margin-top:10px">Hiệu năng tải bản đồ</div><select onchange="setPerf(this.value)">
-   <option value="max" ${P.mode==='max'?'selected':''}>Tối đa – dùng khoảng 75% phần cứng, tải trước nhiều nhất</option>
-   <option value="bal" ${P.mode==='bal'?'selected':''}>Cân bằng</option>
-   <option value="eco" ${P.mode==='eco'?'selected':''}>Tiết kiệm pin</option></select>
-  <p class="note">Máy: ${HW.cores} nhân CPU, ~${HW.mem} GB RAM → tải ${P.maxc} ô cùng lúc, giữ sẵn ${P.maxt} ô (~${Math.round(P.maxt/4)} MB)${P.out?', tải trước '+P.out+' mức thu nhỏ':''}. Mức Tối đa làm máy ấm và tốn pin hơn.</p>
-  <h3 style="margin:14px 0 4px">☁ Tải hải đồ từ kho</h3><div class="grid" id="drvcats">${drvCatsHtml()}</div>
-  <p class="note">Bấm một mục để tải về toàn bộ hải đồ của mục đó (nên dùng Wi‑Fi). Tệp đã có sẽ được bỏ qua; mất sóng giữa chừng thì bấm lại để tải tiếp.</p>
-  ${PC?`<div class="grid"><button class="b" onclick="splitAsk()">✂ Chia nhỏ tệp hải đồ lớn</button></div><p class="note">Dành cho người quản lý kho: cắt tệp MBTiles lớn thành nhiều tệp nhỏ theo vùng (mỗi tệp đủ mọi mức zoom), rồi chép lên Google Drive để khách chọn tải từng vùng.</p>`:''}
-  <h3 style="margin:14px 0 4px">Hải đồ của bạn</h3>`;
-  const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
-  h+=oc.length?oc.map((c,i)=>`<div class="row"><input type="checkbox" style="width:22px;height:22px" ${set.charts[c.id]!==false?'checked':''} onchange="set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()"><div class="g" onclick="zoomChart(${jsa(c.id)})"><b>${esc(c.name)}</b><small>${c.format==='pbf'?'⚠ Dạng vector – chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${(c.size/1048576).toFixed(1)} MB</small></div>`+
-    (oc.length>1?`<button class="b" ${i===0?'disabled style="opacity:.35"':''} onclick="moveChart(${jsa(c.id)},1)">▲</button><button class="b" ${i===oc.length-1?'disabled style="opacity:.35"':''} onclick="moveChart(${jsa(c.id)},-1)">▼</button>`:'')+
-    `<button class="b r" onclick="delChart(${jsa(c.id)})">Xoá</button></div>`).join(''):'<p class="note">Chưa có hải đồ nào. Bấm Chèn hải đồ bên dưới.</p>';
-  if(oc.length>1) h+=`<p class="note">Tệp ở trên được vẽ đè lên tệp ở dưới. Mặc định app tự xếp tệp chi tiết (zoom cao) lên trên, tệp tổng quát (zoom thấp) xuống dưới, nên khi phóng to thu nhỏ app tự chuyển sang tệp phù hợp. ${set.chartOrder?'<a href="#" onclick="autoOrder();return false" style="color:#7cc4ff">Xếp lại tự động</a>':''}</p>`;
-  h+=`<div class="grid"><button class="b p" onclick="pickChart()">＋ Chèn hải đồ</button></div><p class="note">Chọn nhiều tệp: trong trình chọn tệp, nhấn giữ một tệp rồi chạm thêm các tệp khác, sau đó bấm Chọn/Mở. Các dạng hải đồ chèn được: <b>MBTiles</b> (.mbtiles, ảnh PNG/JPG/WebP), <b>KAP/BSB</b> (.kap – hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (.sqlitedb – RMaps, OsmAnd). ${PC?'Trên máy tính, tệp được dùng ngay tại chỗ (không chép); đừng di chuyển hay xoá tệp gốc. Giữ phím Ctrl để chọn nhiều tệp. Nút Xoá chỉ gỡ khỏi danh sách, không xoá tệp.':'Tệp được chép vào bộ nhớ riêng của app; sau khi chèn xong có thể xoá tệp gốc.'}</p>`;
-  openPanel('Hải đồ',h); drvLoadCats(); }
+function showLayers(){ const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
+  const sw=(l,sub,on,f)=>`<div class="cg-row"><div class="lbl">${l}${sub?`<small>${sub}</small>`:''}</div>${tgHtml(on,f)}</div>`;
+  openPanel('Hải đồ',`<div class="mgl" style="margin-top:4px">Hải đồ trong máy</div><div class="card-grp">`+
+  (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${c.format==='pbf'?'Dạng vector, chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
+  <div class="grid"><button class="b" style="grid-column:span 2" onclick="pickChart()">${ic('plus')}Thêm tệp hải đồ trong máy</button></div>
+  <div class="mgl">Tải từ kho</div><div class="grid" id="drvcats" style="padding-top:0">${drvCatsHtml()}</div>
+  <div class="mgl">Lớp nền trực tuyến</div><div class="card-grp">${sw('Bản đồ OpenStreetMap','',set.osm,'set.osm=this.checked;saveSet();redraw()')}${sw('Phao tiêu, đèn biển','OpenSeaMap',set.sea,'set.sea=this.checked;saveSet();redraw()')}</div>
+  <details class="more"><summary>Hướng dẫn</summary><div class="note" style="padding-top:0">
+  Lớp nền trực tuyến cần mạng ở lần xem đầu, sau đó dùng lại được khi ra khơi.<br><br>
+  Tải từ kho nên dùng Wi‑Fi. Mất sóng giữa chừng thì bấm lại để tải tiếp, tệp đã có sẽ được bỏ qua.<br><br>
+  Tệp thêm được: <b>MBTiles</b>, <b>KAP/BSB</b> (hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (RMaps, OsmAnd). ${PC?'Giữ phím Ctrl để chọn nhiều tệp. Tệp được dùng tại chỗ, đừng di chuyển hay xoá tệp gốc.':'Nhấn giữ một tệp rồi chạm thêm để chọn nhiều tệp. Chèn xong có thể xoá tệp gốc.'}<br><br>
+  Hải đồ ở trên vẽ đè lên hải đồ ở dưới. App tự xếp hải đồ chi tiết lên trên.${set.chartOrder?' <a href="#" onclick="autoOrder();return false" style="color:#7cc4ff">Xếp lại tự động</a>':''}</div></details>
+  ${PC?`<div class="grid"><button class="b" onclick="splitAsk()">Chia nhỏ tệp hải đồ lớn</button></div>`:''}`); drvLoadCats(); }
+function chartMenu(id){ const l=orderedCharts().reverse(), i=l.findIndex(c=>c.id===id), c=l[i]; if(!c) return;
+  actSheet(c.name,`Zoom ${c.minzoom}–${c.maxzoom} · ${drvSz(c.size)}`,[c.bounds&&['eye','Xem vùng hải đồ',()=>zoomChart(id)],i>0&&['up','Đưa lên trên',()=>moveChart(id,1)],i<l.length-1&&['down','Đưa xuống dưới',()=>moveChart(id,-1)],['trash',PC?'Gỡ khỏi danh sách':'Xoá khỏi máy',()=>delChart(id),'r']]); }
 /* ---- Kho hải đồ trên Google Drive (thư mục gán ở trang quản lý của máy chủ bản quyền) ---- */
 let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'},{key:'auphi',name:'Hải đồ Âu + Phi'}];
 let drvBusy=false;
-function drvCatsHtml(){ return drvCats.map(c=>`<button class="b p" onclick="drvOpen(${jsa(c.key)})">⬇ ${esc(c.name)}</button>`).join(''); }
+function drvCatsHtml(){ return drvCats.map(c=>`<button class="b" ${c.ready===false?'style="opacity:.5"':''} onclick="drvOpen(${jsa(c.key)})">${esc(c.name.replace(/^Hải đồ /,'').replace(/^./,x=>x.toUpperCase()))}</button>`).join(''); }
 async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
 async function drvOpen(key){ if(drvBusy) return toast('Đang tải hải đồ…');
   const c=drvCats.find(x=>x.key===key)||{name:''}; if(c.ready===false) return toast(c.name+': chưa có hải đồ. Liên hệ Mr Công 0586 568 569.');
@@ -1589,7 +1757,7 @@ function drvRender(){ const D=drvSel, files=D.files, MARGIN=100*1048576;
       <span style="flex:1">${D.have(f)?'✅ ':''}${esc((f.dir?f.dir+' / ':'')+f.name)}</span><span style="white-space:nowrap;color:#9fc4dc">${drvSz(f.size)}</span></label>`).join('')}</div>
     <div style="font-size:15px;line-height:1.6">Đã chọn: <b>${picked.length} tệp – ${drvSz(need)}</b>${unknown?` <span class="note">(+${unknown} tệp chưa rõ dung lượng)</span>`:''}<br>
     Bộ nhớ ${PC?'ổ đĩa':'máy'} còn trống: <b style="color:${short?'#ff8a80':'#7ee787'}">${D.free>=0?drvSz(D.free):'không rõ'}</b>${D.free>=0&&picked.length&&!short?` → sau khi tải còn ~${drvSz(D.free-need)}`:''}</div>
-    ${short?`<p style="color:#ff8a80;margin:10px 0 0"><b>⚠ Không đủ bộ nhớ.</b> Cần thêm khoảng <b>${drvSz(need+MARGIN-D.free)}</b>. Bỏ bớt tệp, hoặc xoá bớt ảnh, video, ứng dụng không dùng, hải đồ cũ (mục Hải đồ của bạn ▸ Xoá).</p>`
+    ${short?`<p style="color:#ff8a80;margin:10px 0 0"><b>⚠ Không đủ bộ nhớ.</b> Cần thêm khoảng <b>${drvSz(need+MARGIN-D.free)}</b>. Bỏ bớt tệp, hoặc xoá bớt ảnh, video, ứng dụng không dùng, hải đồ cũ (Hải đồ ▸ Hải đồ trong máy).</p>`
       :`<p class="note">${nHave?'✅ = đã có trên máy (chọn lại sẽ tải lại). ':''}Tệp hải đồ thường nặng, nên dùng Wi‑Fi.</p>`}
     <div class="acts"><button class="b" onclick="closeModal()">Đóng</button>${picked.length&&!short?`<button class="b p" onclick="drvGo()">⬇ Tải ${picked.length} tệp</button>`:''}</div></div>`; }
 function drvPick(i,on){ if(on) drvSel.pick.add(i); else drvSel.pick.delete(i); const sc=document.querySelector('#modal .box div[style*="overflow"]'), st=sc?sc.scrollTop:0; drvRender(); const s2=document.querySelector('#modal .box div[style*="overflow"]'); if(s2) s2.scrollTop=st; }
@@ -1597,11 +1765,11 @@ function drvPickAll(on){ drvSel.pick=new Set(on?drvSel.files.map((f,i)=>drvSel.h
 function drvGo(){ const D=drvSel, list=D.files.filter((f,i)=>D.pick.has(i)); closeModal();
   drvStart(list.map(f=>D.have(f)?{...f,force:1}:f), D.name); }
 function drvStart(list,name){ drvBusy=true; closePanel(); NA.driveDownload(JSON.stringify(list.map(f=>({id:f.id,name:f.name,size:f.size||-1,force:f.force?1:0})))); drvBox('Bắt đầu tải '+name+'…'); }
-function drvBox(html){ const b=$('dlbox'); if(!html){ b.style.display='none'; return; } b.innerHTML=`<div style="flex:1">${html}</div><button class="b r" style="padding:6px 10px" onclick="drvCancel()">Dừng</button>`; b.style.display='flex'; }
+function drvBox(html){ const b=$('dlbox'); if(!html){ b.style.display='none'; posBanner(); return; } b.innerHTML=`<div style="flex:1;min-width:0">${html}</div><button class="mini" onclick="confirmBox('Dừng tải hải đồ? Lần sau tải tiếp được từ chỗ dở.',drvCancel,'Dừng tải')">Dừng</button>`; const was=b.style.display; b.style.display='flex'; if(was!=='flex') posBanner(); }
 function drvCancel(){ if(NA&&NA.driveCancel) NA.driveCancel(); }
 const mb=x=>(x/1048576).toFixed(x<1048576*10?1:0);
 window.onDriveProgress=function(i,n,name,done,size){ drvBusy=true; const pct=size>0?Math.floor(done*100/size):null;
-  drvBox(`⬇ <b>${n>1?'('+i+'/'+n+') ':''}${esc(name)}</b><br>${pct!=null?pct+'% · ':''}${mb(done)}${size>0?' / '+mb(size):''} MB<div style="height:5px;background:#24465c;border-radius:3px;margin-top:5px"><div style="height:5px;width:${pct||0}%;background:#4fc3f7;border-radius:3px"></div></div>`); };
+  drvBox(`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Đang tải${n>1?' '+i+'/'+n:''}${pct!=null?' · '+pct+'%':''} · ${mb(done)}${size>0?'/'+mb(size):''} MB</div><div style="height:4px;background:#24465c;border-radius:3px;margin-top:6px"><div style="height:4px;width:${pct||0}%;background:#4fc3f7;border-radius:3px"></div></div>`); };
 window.onDriveDone=function(ok,skip,fail,err){ drvBusy=false; drvBox(null);
   if(fail||err) toast((ok?'Đã tải '+ok+' tệp. ':'')+(err||'Có '+fail+' tệp lỗi')); else toast(ok?'Đã tải xong '+ok+' hải đồ'+(skip?' (bỏ qua '+skip+' tệp đã có)':''):'Đã có đủ hải đồ'); refreshCharts(); };
 function splitAsk(){ modalCb=null;
@@ -1622,12 +1790,9 @@ function applyNight(){ document.body.classList.toggle('night',!!set.night); }
 const dir8 = d => ['B','ĐB','Đ','ĐN','N','TN','T','TB'][Math.round(d/45)%8];
 function openUrl(u){ if(NA&&NA.openUrl) NA.openUrl(u); else window.open(u,'_blank'); }
 const PW='https://www.passageweather.com/maps/';
-function showWeather(){ const r=(n,k)=>`<div class="row"><div class="g"><b>${n}</b></div><button class="b" onclick="openUrl('${PW}${k}/mappage.htm')">Mở</button></div>`;
-  openPanel('Thời tiết biển – PassageWeather',`<p class="note">Bản đồ dự báo gió, áp suất và sóng 7 ngày (các mô hình GFS, ECMWF…) của PassageWeather.com, mở trong trình duyệt. Cần có mạng.</p>
-  <h3>🌊 Thủy triều</h3><div class="grid"><button class="b p" onclick="showTide(fix)">Tại vị trí tàu</button><button class="b" onclick="showTide(s2ll(W/2,H/2))">Tại giữa màn hình</button></div>
-  <h3>Biển Đông</h3><div class="grid"><button class="b p" onclick="openUrl('${PW}chinasea/mappage.htm')">🌬 Gió · Áp suất · Sóng</button><button class="b" onclick="openUrl('${PW}chinasea/mappage3.htm')">🌧 Tầm nhìn &amp; mưa</button><button class="b" onclick="openUrl('${PW}chinasea/mappage2.htm')">🌡 Nhiệt độ nước biển</button><button class="b" onclick="openUrl('https://www.passageweather.com/globalmap.htm')">🌐 Chọn vùng khác</button></div>
-  <h3>Vùng lân cận</h3>${r('Eo biển Malacca','malacca')}${r('Nhật Bản – Micronesia','micronesia')}${r('Biển Nhật Bản','japan')}${r('Bắc Ấn Độ Dương','indian')}
-  <p class="note">Muốn xem dự báo gió, sóng hoặc thủy triều tại một vị trí cụ thể: nhấn giữ vị trí đó trên hải đồ → "Dự báo gió, sóng tại đây" hoặc "Thủy triều tại đây".</p>`); }
+const wxLinks=()=>{ const l=(n,u)=>`<button class="b" onclick="openUrl('${u}')">${n}</button>`;
+  return `<details class="more"><summary>Bản đồ gió, sóng, bão (mở trang PassageWeather)</summary><div class="grid" style="padding-top:0">${l('Biển Đông: gió, sóng',PW+'chinasea/mappage.htm')}${l('Biển Đông: mưa, tầm nhìn',PW+'chinasea/mappage3.htm')}${l('Biển Đông: nhiệt độ nước',PW+'chinasea/mappage2.htm')}${l('Eo Malacca',PW+'malacca/mappage.htm')}${l('Biển Nhật Bản',PW+'japan/mappage.htm')}${l('Tây Thái Bình Dương',PW+'micronesia/mappage.htm')}${l('Bắc Ấn Độ Dương',PW+'indian/mappage.htm')}${l('Vùng khác','https://www.passageweather.com/globalmap.htm')}</div></details>`; };
+function showWeather(){ showPointWeather(fix||s2ll(W/2,H/2)); }
 /* ================= Thủy triều (Open-Meteo Marine: sea_level_height_msl) ================= */
 let tideData=null;
 function tideExtrema(ts,vs){ const out=[];
@@ -1658,7 +1823,7 @@ function renderTide(){ const d=tideData, now=Date.now(), cur=tideAt(now), nx=d.e
   h+='<table class="w"><tr><th>Ngày</th><th>Nước lớn</th><th>Nước ròng</th></tr>';
   for(const k in days){ const {dt,list}=days[k]; const f=hi=>list.filter(e=>e.hi===hi).map(e=>`${hhmm(e.t)} <b>${e.h>=0?'+':''}${e.h.toFixed(2)}</b>`).join('<br>')||'–';
     h+=`<tr><td>${DOW[dt.getDay()]} ${dt.getDate()}/${dt.getMonth()+1}</td><td>${f(true)}</td><td>${f(false)}</td></tr>`; }
-  h+=`</table><div class="grid"><button class="b" onclick="showTide(fix)">📍 Tại vị trí tàu</button><button class="b" onclick="closePanel()">Chọn điểm khác</button></div>
+  h+=`</table><div class="grid"><button class="b" onclick="showTide(fix)">Tại tàu</button><button class="b" onclick="showTide(s2ll(W/2,H/2))">Tại giữa màn hình</button></div>
   <p class="note">Nguồn: Open-Meteo Marine (mô hình MeteoFrance SMOC, ô lưới ~8 km). Độ cao tính so với mực nước biển trung bình, không phải số 0 hải đồ. Gần bờ, cửa sông, đầm phá độ chính xác hạn chế – chỉ để tham khảo, không dùng cho hành hải ven bờ. Để chọn điểm khác: đóng bảng, nhấn giữ trên hải đồ → "Thủy triều tại đây".</p>`;
   openPanel('Thủy triều',h); drawTide(); }
 function drawTide(){ const c=$('tidecv'); if(!c||!tideData) return; const d=tideData, dpr=window.devicePixelRatio||1, w=c.clientWidth, hh=c.clientHeight;
@@ -1695,28 +1860,36 @@ async function autoTide(force){ if(set.tideBox===false) return;
   updTideBox(); }
 function updTideBox(){ const b=$('tidebox'); if(!b) return;
   if(set.tideBox===false||!tideAuto){ b.style.display='none'; return; }
-  if(tideAuto.none){ b.innerHTML='🌊 <span style="opacity:.75">Không có dữ liệu triều ở đây</span>'; b.style.display='block'; return; }
+  if(tideAuto.none){ b.innerHTML='<span style="opacity:.75">Không có dữ liệu triều ở đây</span>'; b.style.display='block'; return; }
   const now=Date.now(), cur=tideAt(now,tideAuto), nx=tideAuto.ex.find(e=>e.t>now);
   if(cur==null){ b.style.display='none'; return; }
   const p=fix||s2ll(W/2,H/2), far=distNm(tideAuto.p,p)>30;
-  b.innerHTML=`🌊 <b>${cur>=0?'+':''}${cur.toFixed(2)} m</b> ${nx?(nx.hi?'↑':'↓'):''}`+(nx?` <span style="opacity:.85">· ${nx.hi?'Lớn':'Ròng'} ${hhmm(nx.t)} ${nx.h>=0?'+':''}${nx.h.toFixed(1)}</span>`:'')+(far?' <span style="color:#ffb74d">(xa)</span>':'');
+  b.innerHTML=`Triều <b>${cur>=0?'+':''}${cur.toFixed(2)} m</b> ${nx?(nx.hi?'↑':'↓'):''}`+(nx?` <span style="opacity:.85">· ${nx.hi?'Lớn':'Ròng'} ${hhmm(nx.t)} ${nx.h>=0?'+':''}${nx.h.toFixed(1)}</span>`:'')+(far?' <span style="color:#ffb74d">(xa)</span>':'');
   b.style.display='block'; }
 function openAutoTide(){ if(tideAuto&&!tideAuto.none){ tideData=tideAuto; renderTide(); } else showTide(fix); }
 function setTideBox(v){ set.tideBox=v; saveSet(); if(v) autoTide(true); updTideBox(); }
 setInterval(()=>{ updTideBox(); autoTide(); },60000);
 window.addEventListener('online',()=>{ tideTry=0; autoTide(); });
+function wxRender(p,H1,M,t0,off){ const now=Date.now(); let rows='', day='';
+  const lv=(v,a,b)=>v>=b?' style="color:#ff8a80;font-weight:700"':(v>=a?' style="color:#ffd54a;font-weight:700"':'');       // vàng: gió mạnh cấp 6+ / sóng 2 m; đỏ: cấp 8+ / sóng 4 m
+  for(let i=0;i<H1.time.length;i+=3){ const t=new Date(H1.time[i]); if(t.getTime()<now-3*3600000) continue; const wv=M&&M.wave_height&&M.wave_height[i]!=null, w=H1.wind_speed_10m[i], g=H1.wind_gusts_10m[i], dk=t.getDate();
+    if(w==null) continue; if(dk!==day){ day=dk; rows+=`<tr><td colspan="4" style="color:#8fc4e6;padding-top:10px">${DOW[t.getDay()]} ${dk}/${t.getMonth()+1}</td></tr>`; }
+    rows+=`<tr><td>${String(t.getHours()).padStart(2,'0')}:00</td><td><span${lv(w,22,34)}>${Math.round(w)}</span> ${dir8(H1.wind_direction_10m[i])}</td><td><span${lv(g,28,41)}>${g!=null?Math.round(g):'–'}</span></td><td>${wv?`<span${lv(M.wave_height[i],2,4)}>${M.wave_height[i].toFixed(1)}</span> ${dir8(M.wave_direction[i])}${M.wave_period[i]!=null?' '+Math.round(M.wave_period[i])+'s':''}`:'–'}</td></tr>`; }
+  openPanel('Thời tiết biển',`${off?`<p style="color:#ffd54a;margin:4px 0">Không có mạng. Đây là dự báo đã tải lúc ${hhmm(t0)} ngày ${new Date(t0).getDate()}/${new Date(t0).getMonth()+1}.</p>`:''}<p class="note" style="font-size:13px;padding:2px 0">${fmtPos(p)}</p>
+  <table class="w" style="font-size:15px"><tr><th>Giờ</th><th>Gió (kn)</th><th>Giật</th><th>Sóng (m)</th></tr>${rows||'<tr><td colspan="4">Dự báo đã tải quá cũ.</td></tr>'}</table>
+  <div class="grid"><button class="b" onclick="showPointWeather(fix)">Tại tàu</button><button class="b" onclick="showPointWeather(s2ll(W/2,H/2))">Tại giữa màn hình</button></div>${wxLinks()}
+  <p class="note">Nguồn: Open-Meteo. Chỉ để tham khảo, luôn theo dõi bản tin dự báo chính thức và tin bão.</p>`); }
 async function showPointWeather(p){ p=p||fix||s2ll(W/2,H/2);
-  openPanel('Thời tiết biển','<p>Đang tải dự báo cho '+fmtPos(p)+'…</p>');
-  try{ const q=`latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&timezone=auto&forecast_days=3`;
+  openPanel('Thời tiết biển','<p>Đang tải dự báo…</p>');
+  try{ const q=`latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&timezone=auto&forecast_days=5`;
     const [a,b]=await Promise.all([
       fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`).then(r=>r.json()),
       fetch(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=wave_height,wave_direction,wave_period`).then(r=>r.json()).catch(()=>null) ]);
-    const H1=a.hourly, M=b&&b.hourly; const now=Date.now(); let rows='';
-    for(let i=0;i<H1.time.length;i+=3){ const t=new Date(H1.time[i]); if(t.getTime()<now-3*3600000) continue;
-      const wv=M&&M.wave_height[i]!=null;
-      rows+=`<tr><td>${String(t.getDate()).padStart(2,'0')}/${t.getMonth()+1} ${String(t.getHours()).padStart(2,'0')}h</td><td>${Math.round(H1.wind_speed_10m[i])} ${dir8(H1.wind_direction_10m[i])}</td><td>${Math.round(H1.wind_gusts_10m[i])}</td><td>${wv?M.wave_height[i].toFixed(1):'–'}</td><td>${wv?dir8(M.wave_direction[i]):'–'}</td><td>${wv&&M.wave_period[i]!=null?Math.round(M.wave_period[i]):'–'}</td></tr>`; }
-    openPanel('Thời tiết biển',`<p>${fmtPos(p)}</p><table class="w"><tr><th>Giờ</th><th>Gió (kn)</th><th>Giật</th><th>Sóng (m)</th><th>Hướng</th><th>Chu kỳ (s)</th></tr>${rows}</table><p class="note">Nguồn: Open-Meteo. Chỉ để tham khảo; hãy theo dõi bản tin dự báo chính thức và tin bão.</p>`);
-  }catch(e){ openPanel('Thời tiết biển','<p>Không tải được dự báo. Cần có kết nối mạng.</p>'); } }
+    const H1=a.hourly, M=b&&b.hourly, t=Date.now(); store.save('wx',{p:{lat:p.lat,lon:p.lon},h:H1,m:M,t});      // lưu lại để xem khi ra khơi mất mạng
+    if($('panel').dataset.t==='Thời tiết biển'&&$('panel').style.display==='flex') wxRender(p,H1,M,t,false);
+  }catch(e){ const c=store.load('wx');
+    if(c&&c.h&&Date.now()-c.t<5*86400000) wxRender(c.p,c.h,c.m,c.t,true);
+    else openPanel('Thời tiết biển','<p>Không tải được dự báo. Cần có mạng; sau lần tải đầu, app giữ lại để xem khi mất mạng.</p>'+wxLinks()); } }
 
 /* ================= AIS ================= */
 const aisFrag={};
@@ -1783,16 +1956,16 @@ function aisDetail(id){ const a=ais.get(+id); if(!a){ toast('Tàu không còn tr
     row('Khoảng cách',fix&&a.lat!=null?fmtNm(distNm(fix,a))+' · P.vị '+fmt3(bearing(fix,a))+'°':null)+
     row('CPA / TCPA',c&&!a.aton?(c.tcpa>=0?fmtNm(c.cpa)+' / '+Math.round(c.tcpa)+' phút':'đang xa dần (hiện cách '+fmtNm(c.range)+')'):null)+
     row('Cập nhật',ago<60?ago+' giây trước':Math.round(ago/60)+' phút trước')+`</table>`;
-  if(a.risk) h=`<p style="color:#ff8a80;font-weight:700">⚠ Tàu này đang có nguy cơ đâm va</p>`+h;
+  if(a.risk) h=`<p style="color:#ff8a80;font-weight:700">Tàu này đang có nguy cơ đâm va</p>`+h;
   const isF=follow&&followTarget===+id;
-  h+=`<div class="grid"><button class="b" onclick="showAisList()">← Danh sách tàu</button><button class="b p" onclick="goAis(${id})">Xem trên hải đồ</button>${!a.aton?`<button class="b ${isF?'r':'p'}" style="grid-column:span 2" onclick="${isF?'stopFollowTarget(\'Đã dừng bám tàu AIS\');closePanel()':'followAis('+id+')'}">${isF?'✕ Dừng bám tàu này':'🎯 Tự động bám theo tàu này'}</button>`:''}</div>`;
-  openPanel(esc(aisLbl(id,a)),h); }
+  h+=`<div class="grid"><button class="b p" onclick="goAis(${id})">Xem trên hải đồ</button>${!a.aton?`<button class="b" onclick="${isF?'stopFollowTarget(\'Đã dừng bám tàu AIS\');closePanel()':'followAis('+id+')'}">${isF?'Dừng bám':'Bám theo tàu này'}</button>`:''}</div>`;
+  openPanel(esc(aisLbl(id,a)),h,showAisList); }
 function goAis(id){ const a=ais.get(+id); if(!a||a.lat==null) return; closePanel(); disableFollow(true); flyToCenter(lon2x(a.lon),lat2y(a.lat),S.zoom<12?13:null,320); }
 function showAisList(){ const arr=[...ais.entries()].filter(([,a])=>a.lat!=null).map(([id,a])=>({id,a,d:fix?distNm(fix,a):0})).sort((x,y)=>(y.a.risk-x.a.risk)||(x.d-y.d));
   const h=arr.length?arr.map(({id,a,d})=>{ const c=cpaOf(a);
-    return `<div class="row" onclick="aisDetail(${id})"><div class="g"><b>${a.risk?'⚠ ':''}${follow&&followTarget===id?'🎯 ':''}${esc(aisLbl(id,a))}</b><small>${a.aton?'Phao AIS':esc(shipType(a.stype)||'Chưa rõ loại')}${a.sog!=null?' · '+a.sog.toFixed(1)+' kn':''}${fix?' · '+fmtNm(d):''}${c&&!a.aton&&c.tcpa>=0?' · CPA '+fmtNm(c.cpa)+' sau '+Math.round(c.tcpa)+'ph':''}</small></div><span style="color:#8fb3c9">›</span></div>`; }).join('')
-    :'<p class="note">Chưa nhận được tàu AIS nào.</p>';
-  openPanel(`Tàu AIS xung quanh (${arr.length})`,h+`<div class="grid"><button class="b" onclick="showAis()">← Cài đặt AIS</button></div>`); }
+    return `<div class="row" onclick="aisDetail(${id})"><div class="g"><b style="${a.risk?'color:#ff8a80':''}">${esc(aisLbl(id,a))}${follow&&followTarget===id?' (đang bám)':''}</b><small>${a.aton?'Phao AIS':esc(shipType(a.stype)||'Chưa rõ loại')}${a.sog!=null?' · '+a.sog.toFixed(1)+' kn':''}${fix?' · '+fmtNm(d):''}${c&&!a.aton&&c.tcpa>=0?' · CPA '+fmtNm(c.cpa)+' sau '+Math.round(c.tcpa)+'ph':''}</small></div><span style="color:#8fb3c9">›</span></div>`; }).join('')
+    :`<p class="note">Chưa nhận được tàu AIS nào.${set.conns.some(c=>c.on)?'':' Chưa bật kết nối thiết bị AIS.'}</p>${set.conns.some(c=>c.on)?'':`<div class="grid"><button class="b p" style="grid-column:span 2" onclick="showConns()">${ic('plug')}Kết nối thiết bị</button></div>`}`;
+  openPanel('Tàu AIS',h+`<div class="grid"><button class="b" style="grid-column:span 2" onclick="showAisSet(showAisList)">${ic('gear')}Cài đặt hiển thị AIS</button></div>`); }
 /* ================= Kết nối thiết bị (giống trang Kết nối của OpenCPN) ================= */
 const BAUDS=[0,4800,9600,19200,38400,57600,115200];
 if(!set.conns){ const o=set.ais||{}; set.conns=[{id:'c0',name:'Thiết bị Wi‑Fi',type:o.proto||'tcp',host:o.host||'192.168.1.1',port:o.port||10110,baud:0,on:false,out:false,fmode:'ignore',filt:''}]; }
@@ -1810,11 +1983,11 @@ window.onAisStatus=function(s){ aisStatus=s; const e=$('aisdev'); if(e) e.innerH
 function connStart(c){ if(!NA||!NA.connOpen) return; delete connLastRx[c.id]; NA.connOpen(JSON.stringify({id:c.id,type:c.type,host:c.host,port:+c.port||0,baud:+c.baud||0})); }
 function connStop(c){ if(NA&&NA.connClose) NA.connClose(c.id); connSt[c.id]='Đã tắt'; }
 function connsBoot(){ for(const c of set.conns) if(c.on) connStart(c); apSchedule(); }
-function connToggle(id,on){ const c=set.conns.find(x=>x.id===id); if(!c) return; c.on=on; saveSet(); if(on) connStart(c); else connStop(c); apSchedule(); showAis(); }
-function connDel(id){ const c=set.conns.find(x=>x.id===id); if(!c) return; connStop(c); set.conns=set.conns.filter(x=>x!==c); saveSet(); showAis(); }
-function connRows(){ return set.conns.length?set.conns.map(c=>`<div class="row" style="align-items:center"><input type="checkbox" style="width:22px;height:22px" ${c.on?'checked':''} onchange="connToggle('${c.id}',this.checked)">
-   <div class="g" onclick="connEdit('${c.id}')"><b>${esc(connName(c))}</b><small>${c.type==='serial'?(PC?'COM '+esc(c.host):'USB-COM')+' · '+(+c.baud?c.baud+' baud':'tự dò baud'):c.type.toUpperCase()+(c.type==='tcp'?' '+esc(c.host):'')+' :'+c.port}${c.out?' · ⬆ gửi ra':''}${c.filt?' · lọc':''}<br><span id="cst_${c.id}" style="color:#9fc4dc">${esc(c.on?(connSt[c.id]||'…'):'Đang tắt')}</span></small></div>
-   <button class="b" style="padding:6px 10px" onclick="connEdit('${c.id}')">✎</button><button class="b r" style="padding:6px 10px" onclick="connDel('${c.id}')">✕</button></div>`).join(''):'<p class="note">Chưa có kết nối nào.</p>'; }
+function connToggle(id,on){ const c=set.conns.find(x=>x.id===id); if(!c) return; c.on=on; saveSet(); if(on) connStart(c); else connStop(c); apSchedule(); showConns(); }
+function connDel(id){ const c=set.conns.find(x=>x.id===id); if(!c) return; confirmBox('Xoá kết nối '+connName(c)+'?',()=>{ connStop(c); set.conns=set.conns.filter(x=>x!==c); saveSet(); showConns(); },'Xoá'); }
+function connRows(){ return set.conns.length?set.conns.map(c=>`<div class="row" style="align-items:center"><div class="g" onclick="connEdit('${c.id}')"><b>${esc(connName(c))}</b><small>${c.type==='serial'?(PC?'COM '+esc(c.host):'USB-COM')+' · '+(+c.baud?c.baud+' baud':'tự dò baud'):c.type.toUpperCase()+(c.type==='tcp'?' '+esc(c.host):'')+' :'+c.port}${c.out?' · ⬆ gửi ra':''}${c.filt?' · lọc':''}<br><span id="cst_${c.id}" style="color:#9fc4dc">${esc(c.on?(connSt[c.id]||'…'):'Đang tắt')}</span></small></div>
+   ${tgHtml(c.on,`connToggle('${c.id}',this.checked)`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="connMenu('${c.id}')">${ic('more')}</button></div>`).join(''):'<p class="note">Chưa có kết nối nào.</p>'; }
+function connMenu(id){ const c=set.conns.find(x=>x.id===id); if(c) actSheet(connName(c),esc(c.on?(connSt[c.id]||'Đang kết nối…'):'Đang tắt'),[['edit','Sửa kết nối',()=>connEdit(id)],['info','Xem dữ liệu nhận',()=>showMon()],['trash','Xoá kết nối',()=>connDel(id),'r']]); }
 function connEdit(id){ const c=set.conns.find(x=>x.id===id)||{id:'c'+Date.now().toString(36),name:'',type:'serial',host:'',port:10110,baud:0,on:true,out:false,fmode:'ignore',filt:''}; const isNew=!set.conns.includes(c);
   openPanel(isNew?'Thêm kết nối':'Sửa kết nối',`<div class="cl">Loại kết nối</div><select id="ct" onchange="connForm()"><option value="serial" ${c.type==='serial'?'selected':''}>${PC?'Cổng COM (USB / RS232)':'Cổng COM qua cáp USB OTG'}</option><option value="tcp" ${c.type==='tcp'?'selected':''}>Mạng TCP (Wi‑Fi)</option><option value="udp" ${c.type==='udp'?'selected':''}>Mạng UDP (Wi‑Fi)</option></select>
    <div id="cf_ser"><div class="cl">Cổng</div><div style="display:flex;gap:8px"><select id="cport" style="flex:1"></select><button class="b" style="padding:6px 12px" onclick="connPorts()">↻ Dò</button></div>
@@ -1826,7 +1999,7 @@ function connEdit(id){ const c=set.conns.find(x=>x.id===id)||{id:'c'+Date.now().
    <label class="sw"><input type="checkbox" id="cout" ${c.out?'checked':''}>Gửi dữ liệu ra cổng này (máy lái tự động / máy lặp NMEA)</label>
    <div class="cl">Lọc câu NMEA nhận vào</div><select id="cfm"><option value="ignore" ${c.fmode!=='accept'?'selected':''}>Bỏ qua các câu</option><option value="accept" ${c.fmode==='accept'?'selected':''}>Chỉ nhận các câu</option></select>
    <input id="cfilt" type="text" value="${esc(c.filt)}" placeholder="vd: GSV, GSA (để trống = nhận tất cả)">
-   <div class="grid"><button class="b" onclick="showAis()">Huỷ</button><button class="b p" onclick="connSave('${c.id}')">💾 Lưu</button></div>`);
+   <div class="grid"><button class="b" onclick="showConns()">Huỷ</button><button class="b p" onclick="connSave('${c.id}')">Lưu</button></div>`,showConns);
   window._ce=c; connForm(); connPorts(c.type==='serial'?c.host:''); }
 function connForm(){ const t=$('ct').value; $('cf_ser').style.display=t==='serial'?'':'none'; $('cf_net').style.display=t==='serial'?'none':''; $('cf_host').style.display=t==='tcp'?'':'none'; }
 function connPorts(sel){ let l=[]; try{ l=JSON.parse(NA&&NA.listSerial?NA.listSerial():'[]'); }catch(e){} const cur=sel!=null?sel:$('cport').value;
@@ -1836,10 +2009,10 @@ function connSave(id){ const old=set.conns.find(x=>x.id===id), t=$('ct').value;
   const c={id,name:$('cname').value.trim(),type:t,host:t==='serial'?$('cport').value:$('chost').value.trim(),port:parseInt($('cnport').value)||10110,baud:+$('cbaud').value||0,on:$('con').checked,out:$('cout').checked,fmode:$('cfm').value,filt:$('cfilt').value.trim()};
   if(t==='serial'&&!c.host&&PC) return toast('Chưa chọn cổng COM');
   if(t==='tcp'&&!c.host) return toast('Chưa nhập địa chỉ IP');
-  if(old){ connStop(old); Object.assign(old,c); } else set.conns.push(c); saveSet(); if(c.on) connStart(c); apSchedule(); showAis(); toast('Đã lưu kết nối'); }
-function showMon(){ openPanel('Dữ liệu NMEA nhận được',`<div class="grid"><button class="b" id="monp" onclick="monPause=!monPause;this.textContent=monPause?'▶ Tiếp tục':'⏸ Tạm dừng'">${monPause?'▶ Tiếp tục':'⏸ Tạm dừng'}</button><button class="b" onclick="mon.length=0;monDraw()">🗑 Xoá</button></div>
+  if(old){ connStop(old); Object.assign(old,c); } else set.conns.push(c); saveSet(); if(c.on) connStart(c); apSchedule(); showConns(); toast('Đã lưu kết nối'); }
+function showMon(){ openPanel('Dữ liệu NMEA nhận được',`<div class="grid"><button class="b" id="monp" onclick="monPause=!monPause;this.textContent=monPause?'Tiếp tục':'Tạm dừng'">${monPause?'Tiếp tục':'Tạm dừng'}</button><button class="b" onclick="mon.length=0;monDraw()">Xoá</button></div>
   <div id="monbox" style="font:12px ui-monospace,monospace;background:#061521;border-radius:8px;padding:8px;height:52vh;overflow:auto;white-space:pre;color:#bfe3ff"></div>
-  <div class="grid"><button class="b" onclick="clearInterval(monTimer);showAis()">← Kết nối</button></div>`); monDraw(); clearInterval(monTimer); monTimer=setInterval(()=>{ if(!$('monbox')){ clearInterval(monTimer); return; } if(!monPause) monDraw(); },1000); }
+  `,showConns); monDraw(); clearInterval(monTimer); monTimer=setInterval(()=>{ if(!$('monbox')){ clearInterval(monTimer); return; } if(!monPause) monDraw(); },1000); }
 function monDraw(){ const b=$('monbox'); if(!b) return; const nm={}; set.conns.forEach(c=>nm[c.id]=connName(c));
   b.textContent=mon.slice(-150).map(([t,id,l])=>new Date(t).toLocaleTimeString('vi-VN',{hour12:false})+' ['+(nm[id]||id)+'] '+l).join('\n')||'(chưa có dữ liệu)'; b.scrollTop=b.scrollHeight; }
 /* Gửi lệnh dẫn đường ra máy lái tự động (RMB, APB, XTE) khi đang chạy theo điểm / tuyến */
@@ -1865,72 +2038,51 @@ function setSens(k,v){
   if(k==='rotSrc'&&v==='calc'){ rotCalc.ang=null; rotCalc.val=null; }
   if((k==='hdgSrc'||k==='phone')&&ship.hdgKind==='phone'){ ship.hdgT=0; }
   if((k==='rotSrc'||k==='phone')&&ship.rotKind==='phone'){ ship.rotT=0; }
-  sensApply(); applyFix(); showAis();
+  sensApply(); applyFix(); ($('panel').dataset.t==='Kết nối thiết bị'?showConns:showSources)();
 }
 function cycSens(k,arr){ const i=arr.indexOf(set.sens[k]||'ALL'); setSens(k,arr[(i+1)%arr.length]); }
-function cycAisLbl(){ const arr=['name','mmsi','off'], i=arr.indexOf(set.aisLabel||'name'); set.aisLabel=arr[(i+1)%arr.length]; saveSet(); redraw(); showAis(); }
-function showAis(){ const S0=set.sens, A=set.aiso;
-  const lblTxt=set.aisLabel==='mmsi'?'MMSI':(set.aisLabel==='off'?'TẮT':'TÊN TÀU');
-  openPanel('Cảm biến & Kết nối',`
-  <div class="cl" style="margin-top:2px">Nguồn vị trí chính (Primary PS)</div>
-  <div class="seg4">
-    <button class="${set.posSrc==='auto'?'on':''}" onclick="set.posSrc='auto';saveSet();applyFix();showAis()">Tự động</button>
-    <button class="${set.posSrc==='phone'?'on':''}" onclick="set.posSrc='phone';saveSet();applyFix();showAis()">GPS máy</button>
-    <button class="${set.posSrc==='ais'?'on':''}" onclick="set.posSrc='ais';saveSet();applyFix();showAis()">AIS</button>
-    <button class="${set.posSrc==='ship'?'on':''}" onclick="set.posSrc='ship';saveSet();applyFix();showAis()">NMEA</button>
-  </div>
-  <div class="cl">Dữ liệu mũi tàu (Heading)</div>
-  <div class="seg4 seg5">
-    <button class="${S0.hdgSrc==='off'?'on':''}" onclick="setSens('hdgSrc','off')">Tắt</button>
-    <button class="${S0.hdgSrc==='ais'?'on':''}" onclick="setSens('hdgSrc','ais')">AIS</button>
-    <button class="${S0.hdgSrc==='nmea'?'on':''}" onclick="setSens('hdgSrc','nmea')">NMEA</button>
-    <button class="${S0.hdgSrc==='phone'?'on':''}" onclick="setSens('hdgSrc','phone')">La bàn máy</button>
-    <button class="${(S0.hdgSrc||'auto')==='auto'?'on':''}" onclick="setSens('hdgSrc','auto')">Tự động</button>
-  </div>
-  <div class="cl">Tốc độ quay trở (ROT)</div>
-  <div class="seg4">
-    <button class="${S0.rotSrc==='off'?'on':''}" onclick="setSens('rotSrc','off')">Tắt</button>
-    <button class="${(S0.rotSrc||'nmea')==='nmea'?'on':''}" onclick="setSens('rotSrc','nmea')">NMEA</button>
-    <button class="${S0.rotSrc==='phone'?'on':''}" onclick="setSens('rotSrc','phone')">Con quay máy</button>
-    <button class="${S0.rotSrc==='calc'?'on':''}" onclick="setSens('rotSrc','calc')">Tự tính</button>
-  </div>
+
+/* Trước đây một trang "Cảm biến & Kết nối" dài hơn 4 màn hình; nay tách theo việc người dùng cần làm */
+function showConns(){ const S0=set.sens;
+  openPanel('Kết nối thiết bị',`<div class="card-grp" style="padding:0 12px">${connRows()}</div>
+  <div class="grid"><button class="b p" onclick="connEdit()">${ic('plus')}Thêm kết nối</button><button class="b" onclick="showMon()">Xem dữ liệu nhận</button></div>
+  <p id="aisdev" class="note" style="color:#cfe3ef;font-size:13px;line-height:1.6;margin:8px 0 0">${devStatus()}</p>
+  <details class="more" ${S0.checksum===false||['posSent','cogSent','hdgSent'].some(k=>(S0[k]||'ALL')!=='ALL')?'open':''}><summary>Nâng cao: lọc câu NMEA</summary>
   <div class="card-grp">
-    <div class="cg-row"><div class="lbl">Dùng la bàn &amp; con quay của máy khi không có AIS Pilot / la bàn tàu<small>Tự chuyển về dữ liệu tàu khi có lại</small></div>${tgHtml(S0.phone!==false,'setSens(\'phone\',this.checked)')}</div>
-    <div class="cg-row tap" onclick="showCompassCal(showAis)"><div class="lbl">🧭 Hiệu chỉnh la bàn máy<small>Độ lệch hiện tại ${(+S0.hdgOfs||0)>0?'+':''}${(+S0.hdgOfs||0).toFixed(1)}°</small></div><span class="ch">›</span></div>
-  </div>
-  <h3>🔌 Kết nối AIS &amp; NMEA</h3>
-  <div class="card-grp" style="padding:0 10px">${connRows()}</div>
-  <div class="grid" style="margin-bottom:8px"><button class="b p" onclick="connEdit()">＋ Thêm kết nối</button><button class="b" onclick="showMon()">📜 Xem dữ liệu NMEA</button></div>
+    <div class="cg-row"><div class="lbl">Kiểm tra mã lỗi (checksum)<small>Bỏ qua câu NMEA bị hỏng</small></div>${tgHtml(S0.checksum!==false,'setSens(\'checksum\',this.checked)')}</div>
+    <div class="cg-row tap" onclick="cycSens('posSent',['ALL','GGA','RMC','GLL'])"><div class="lbl">Câu lấy vị trí</div><span class="val">${S0.posSent==='ALL'||!S0.posSent?'Tất cả':esc(S0.posSent)}</span><span class="ch">›</span></div>
+    <div class="cg-row tap" onclick="cycSens('cogSent',['ALL','RMC','VTG'])"><div class="lbl">Câu lấy hướng đi, tốc độ</div><span class="val">${S0.cogSent==='ALL'||!S0.cogSent?'Tất cả':esc(S0.cogSent)}</span><span class="ch">›</span></div>
+    <div class="cg-row tap" onclick="cycSens('hdgSent',['ALL','HDT','HDG','HDM'])"><div class="lbl">Câu lấy mũi tàu</div><span class="val">${S0.hdgSent==='ALL'||!S0.hdgSent?'Tất cả':esc(S0.hdgSent)}</span><span class="ch">›</span></div>
+  </div></details>
+  <p class="note">Kết nối cùng lúc nhiều thiết bị qua Wi‑Fi (TCP/UDP) và cổng COM${PC?'':' (cáp USB OTG)'}. Bật "Gửi dữ liệu ra" ở kết nối của máy lái tự động để app gửi lệnh dẫn đường mỗi giây.</p>`,showSettings); }
+function showSources(){ const S0=set.sens, seg=(cur,l,f)=>`<div class="${l.length>4?'seg4 seg5':'seg4'}">${l.map(([v,t])=>`<button class="${cur===v?'on':''}" onclick="${f(v)}">${t}</button>`).join('')}</div>`;
+  openPanel('Nguồn vị trí và la bàn',`<p class="note" style="font-size:13px">Để <b>Tự động</b> là phù hợp với hầu hết tàu: app ưu tiên thiết bị trên tàu, mất tín hiệu thì dùng cảm biến của máy.</p>
+  <div class="cl">Vị trí</div>${seg(set.posSrc,[['auto','Tự động'],['ship','GPS tàu'],['ais','AIS'],['phone','GPS máy']],v=>`set.posSrc='${v}';saveSet();applyFix();showSources()`)}
+  <div class="cl">Hướng mũi tàu</div>${seg(S0.hdgSrc||'auto',[['auto','Tự động'],['nmea','La bàn tàu'],['ais','AIS'],['phone','La bàn máy'],['off','Tắt']],v=>`setSens('hdgSrc','${v}')`)}
+  <div class="cl">Tốc độ quay trở (ROT)</div>${seg(S0.rotSrc||'nmea',[['nmea','Tự động'],['phone','Con quay máy'],['calc','Tự tính'],['off','Tắt']],v=>`setSens('rotSrc','${v}')`)}
   <div class="card-grp">
-    <div class="cg-row"><div class="lbl">Kiểm tra Checksum đầu vào<small>Bỏ qua câu NMEA bị lỗi mã kiểm tra</small></div>${tgHtml(S0.checksum!==false,'setSens(\'checksum\',this.checked)')}</div>
-  </div>
-  <p id="aisdev" class="note" style="color:#cfe3ef;line-height:1.6;margin:4px 0">${devStatus()}</p>
-  <h3>📡 Bộ lọc câu NMEA</h3>
-  <div class="card-grp">
-    <div class="cg-row tap" onclick="cycSens('posSent',['ALL','GGA','RMC','GLL'])"><div class="lbl">Vị trí (Position)</div><span class="val">${esc(S0.posSent||'ALL')}</span><span class="ch">›</span></div>
-    <div class="cg-row tap" onclick="cycSens('cogSent',['ALL','RMC','VTG'])"><div class="lbl">Hướng &amp; Tốc độ (COG &amp; SOG)</div><span class="val">${esc(S0.cogSent||'ALL')}</span><span class="ch">›</span></div>
-    <div class="cg-row tap" onclick="cycSens('hdgSent',['ALL','HDT','HDG','HDM'])"><div class="lbl">Cảm biến mũi tàu (Heading)</div><span class="val">${esc(S0.hdgSent||'ALL')}</span><span class="ch">›</span></div>
-  </div>
-  <h3>🚢 AIS</h3>
-  <div class="card-grp">
-    <div class="cg-row"><div class="lbl">Hiển thị mục tiêu AIS<small>Vẽ các tàu AIS xung quanh lên hải đồ</small></div>${tgHtml(A.show!==false,'set.aiso.show=this.checked;saveSet();redraw()')}</div>
-    <div class="cg-row tap" onclick="cycAisLbl()"><div class="lbl">Nhãn mục tiêu AIS</div><span class="val">${lblTxt}</span><span class="ch">›</span></div>
-    <div class="cg-row tap" onclick="showAisList()"><div class="lbl">Danh sách tàu AIS xung quanh</div><span class="val">${ais.size} tàu</span><span class="ch">›</span></div>
-    <div class="cg-row tap" onclick="showAisOpt()"><div class="lbl">Tuỳ chọn AIS nâng cao</div><span class="val">${A.vecMin} ph · ${A.delMin} ph</span><span class="ch">›</span></div>
-  </div>
-  <p class="note">Hỗ trợ nhiều kết nối cổng COM${PC?'':' (cáp USB OTG)'} và Wi‑Fi (TCP/UDP) cùng lúc. Khi bật "Gửi dữ liệu ra", app xuất câu RMB, APB, XTE, RMC mỗi giây cho máy lái tự động.</p>`,showSettings); }
-function showAisOpt(){ const A=set.aiso, ck=(id,v)=>`<input type="checkbox" id="${id}" ${v?'checked':''}>`;
-  openPanel('Tuỳ chọn AIS nâng cao',`
-  <div class="cl">Đánh dấu mất tín hiệu (màu xám) sau (phút)</div><input id="alost" type="number" inputmode="decimal" step="any" value="${A.lostMin}">
-  <div class="cl">Xoá tàu khỏi hải đồ sau (phút)</div><input id="adel" type="number" inputmode="decimal" step="any" value="${A.delMin}">
-  <div class="cl">Độ dài vectơ dự đoán tàu AIS (phút, 0 = tắt)</div><input id="avec" type="number" value="${A.vecMin}">
-  <label class="sw">${ck('arng',A.rangeOn)}Chỉ cảnh báo va với tàu trong phạm vi (hải lý):</label><input id="arngn" type="number" inputmode="decimal" step="any" value="${A.rangeNm}">
-  <label class="sw">${ck('aanc',A.ignAnch)}Không cảnh báo tàu đang neo/buộc hoặc chạy chậm hơn (kn):</label><input id="aancn" type="number" inputmode="decimal" step="any" value="${A.anchKn}">
-  <div class="grid"><button class="b" onclick="showAis()">← Quay lại</button><button class="b p" onclick="saveAisOpt()">💾 Lưu</button></div>
-  <p class="note">Thông số tàu mình (MMSI, kích thước, vectơ) nằm ở mục 🚤 Cài đặt tàu. Ngưỡng CPA/TCPA cài ở mục ⚠ Báo động &amp; Cảnh báo.</p>`,showAis); }
+    <div class="cg-row"><div class="lbl">Dùng cảm biến của máy khi mất la bàn tàu</div>${tgHtml(S0.phone!==false,'setSens(\'phone\',this.checked)')}</div>
+    <div class="cg-row tap" onclick="showCompassCal(showSources)"><div class="lbl">Hiệu chỉnh la bàn máy<small>${esc(calSub())}</small></div><span class="ch">›</span></div>
+  </div><p id="aisdev" class="note" style="color:#cfe3ef;font-size:13px;line-height:1.6">${devStatus()}</p>`,showSettings); }
+let aisSetBack=null;
+function showAisSet(back){ if(typeof back==='function') aisSetBack=back; else if(back===undefined) aisSetBack=null; const A=set.aiso, L=set.aisLabel||'name';
+  const n=(id,v)=>`<input id="${id}" type="number" inputmode="decimal" step="any" value="${v}" onchange="saveAisOpt()">`;
+  openPanel('Cài đặt AIS',`<div class="card-grp">
+    <div class="cg-row"><div class="lbl">Hiện tàu AIS trên hải đồ</div>${tgHtml(A.show!==false,'set.aiso.show=this.checked;saveSet();redraw()')}</div>
+    <div class="cg-sub"><span>Nhãn tàu</span><select onchange="set.aisLabel=this.value;saveSet();redraw()"><option value="name" ${L==='name'?'selected':''}>Tên tàu</option><option value="mmsi" ${L==='mmsi'?'selected':''}>MMSI</option><option value="off" ${L==='off'?'selected':''}>Không</option></select></div>
+    <div class="cg-sub"><span>Vạch dự đoán hướng đi</span>${n('avec',A.vecMin)}<span>phút (0 = tắt)</span></div>
+  </div><div class="mgl">Mất tín hiệu</div><div class="card-grp">
+    <div class="cg-sub"><span>Đổi sang màu xám sau</span>${n('alost',A.lostMin)}<span>phút</span></div>
+    <div class="cg-sub"><span>Xoá khỏi hải đồ sau</span>${n('adel',A.delMin)}<span>phút</span></div>
+  </div><div class="mgl">Lọc báo động đâm va</div><div class="card-grp">
+    <div class="cg-row"><div class="lbl">Bỏ qua tàu neo, buộc hoặc chạy rất chậm</div>${tgHtml(A.ignAnch,'set.aiso.ignAnch=this.checked;saveSet();checkCpa();redraw()')}</div>
+    <div class="cg-sub"><span>Chậm hơn</span>${n('aancn',A.anchKn)}<span>kn</span></div>
+    <div class="cg-row"><div class="lbl">Chỉ xét tàu trong phạm vi</div>${tgHtml(A.rangeOn,'set.aiso.rangeOn=this.checked;saveSet();checkCpa();redraw()')}</div>
+    <div class="cg-sub"><span>Phạm vi</span>${n('arngn',A.rangeNm)}<span>nm</span></div>
+  </div><div class="card-grp"><div class="cg-row tap" onclick="showAlarms(showAisSet)"><div class="lbl">Ngưỡng báo động đâm va</div><span class="val">${set.alm.cpa?set.alm.cpaNm+' nm · '+set.alm.tcpaMin+' phút':'Đang tắt'}</span><span class="ch">›</span></div></div>`,aisSetBack||showSettings); }
 function saveAisOpt(){ const n=(id,def,min)=>{ const v=parseFloat(String($(id).value).replace(',','.')); return isFinite(v)&&v>=min?v:def; };
-  Object.assign(set.aiso,{lostMin:n('alost',3,0.5),delMin:n('adel',10,1),vecMin:n('avec',10,0),rangeOn:$('arng').checked,rangeNm:n('arngn',20,0.1),ignAnch:$('aanc').checked,anchKn:n('aancn',0.2,0)});
-  saveSet(); checkCpa(); redraw(); toast('Đã lưu tuỳ chọn AIS'); showAis(); }
+  Object.assign(set.aiso,{lostMin:n('alost',3,0.5),delMin:n('adel',10,1),vecMin:n('avec',10,0),rangeNm:n('arngn',20,0.1),anchKn:n('aancn',0.2,0)});
+  saveSet(); checkCpa(); redraw(); toast('Đã lưu'); }
 
 /* ================= Cài đặt tàu & Kích thước thân tàu ================= */
 const HL_MAP={auto:'Tự động',hdg:'Theo mũi (HDG)',cog:'Theo hướng đi (COG)',off:'Tắt'};
@@ -1952,7 +2104,7 @@ function editFuelLph(){ ask('Tiêu thụ nhiên liệu (L/giờ, 0 = tắt)',Str
   const n=parseFloat(String(v).replace(',','.')); set.own.fuelLph=isFinite(n)&&n>=0?Math.round(n*10)/10:0; saveSet(); showBoatSettings();
 },'number'); }
 function showBoatSettings(){ const O=set.own, dimTxt=(O.len>0&&O.beam>0)?`${O.len.toFixed(1)} × ${O.beam.toFixed(1)} m`:'Chưa nhập';
-  openPanel('Cài đặt tàu',`
+  openPanel('Tàu của tôi',`
   <div class="card-grp">
     <div class="cg-row tap" onclick="editOwnMmsi()"><div class="lbl">Số MMSI tàu mình</div><span class="val">${O.mmsi?esc(O.mmsi):'Chưa thiết lập'}</span><span class="ch">›</span></div>
   </div>
@@ -1961,15 +2113,15 @@ function showBoatSettings(){ const O=set.own, dimTxt=(O.len>0&&O.beam>0)?`${O.le
   </div>
   <div class="card-grp">
     <div class="sld-box">
-      <div class="sld-top"><span>Vectơ dự đoán hướng đi</span><span class="sv" id="bv_vec">${O.vecMin?O.vecMin+' phút':'Tắt'}</span></div>
+      <div class="sld-top"><span>Vạch dự đoán hướng đi</span><span class="sv" id="bv_vec">${O.vecMin?O.vecMin+' phút':'Tắt'}</span></div>
       <div class="sld-ctl">
         <button onclick="setBoatVal('vecMin',(set.own.vecMin||0)-1)">−</button>
         <input id="br_vec" type="range" min="0" max="60" step="1" value="${O.vecMin||0}" oninput="setBoatVal('vecMin',this.value)">
         <button onclick="setBoatVal('vecMin',(set.own.vecMin||0)+1)">+</button>
       </div>
     </div>
-    <div class="cg-row"><div class="lbl">Tự động tỷ lệ (Autoscale)<small>Giữ vectơ dễ nhìn theo mức phóng hải đồ</small></div>${tgHtml(O.vecAuto,'set.own.vecAuto=this.checked;saveSet();redraw()')}</div>
-    <div class="cg-row tap" onclick="cycHeadLine()"><div class="lbl">Đường dẫn mũi (Head Line)</div><span class="val">${HL_MAP[O.headLine||'auto']}</span><span class="ch">›</span></div>
+    <div class="cg-row"><div class="lbl">Tự co giãn theo mức phóng<small>Vạch dự đoán luôn dễ nhìn</small></div>${tgHtml(O.vecAuto,'set.own.vecAuto=this.checked;saveSet();redraw()')}</div>
+    <div class="cg-row tap" onclick="cycHeadLine()"><div class="lbl">Đường kẻ hướng mũi tàu</div><span class="val">${HL_MAP[O.headLine||'auto']}</span><span class="ch">›</span></div>
     <div class="cg-sub"><span>Vòng cự ly quanh tàu:</span>
       <select onchange="set.own.rings=+this.value;saveSet();redraw()">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${O.rings==n?'selected':''}>${n?n+' vòng':'Tắt'}</option>`).join('')}</select>
       <input type="number" inputmode="decimal" step="0.1" value="${O.ringNm}" onchange="const v=parseFloat(String(this.value).replace(',','.'));if(v>0){set.own.ringNm=v;saveSet();redraw()}"><span>nm</span>
@@ -2198,7 +2350,7 @@ function calKnown(){ const ps=phoneSens;
     setOfs(((k-ps.raw+540)%360)-180); toast('Đã hiệu chỉnh: mũi tàu = '+fmtDeg1(k)); },'number'); }
 let calTimer=null;
 function showCompassCal(back){ sensApply(); const o=+set.sens.hdgOfs||0;
-  openPanel('🧭 Hiệu chỉnh la bàn',`
+  openPanel('Hiệu chỉnh la bàn',`
   <div class="card-grp" style="padding:10px 12px"><div id="calLive">${calLive()}</div></div>
   <h3>1. Hiệu chỉnh cảm biến từ (vẽ số 8)</h3>
   <p class="note" style="margin-top:0">Khi độ chính xác <b>Thấp</b> hoặc <b>Không tin cậy</b>: cầm máy, xoay cổ tay vẽ hình số 8 (∞) trong không khí 5–6 lần, lật máy theo cả 3 chiều. Tránh xa loa, nam châm, động cơ, khung thép, ốp lưng có nam châm. Độ chính xác lên <b style="color:#7ee787">Cao</b> là xong.</p>
@@ -2213,55 +2365,76 @@ function showCompassCal(back){ sensApply(); const o=+set.sens.hdgOfs||0;
     <button class="b" style="flex:1" onclick="setOfs((+set.sens.hdgOfs||0)+5)">+5°</button>
   </div>
   <div class="grid">
-    <button class="b p" onclick="calKnown()">✍ Nhập hướng mũi tàu đã biết</button>
-    <button class="b p" onclick="calFromCog()">🛰 Lấy theo hướng đi COG</button>
+    <button class="b p" onclick="calKnown()">Nhập hướng đã biết</button>
+    <button class="b p" onclick="calFromCog()">Lấy theo hướng đi</button>
   </div>
-  <div class="grid"><button class="b" onclick="confirmBox('Đặt độ lệch lắp đặt về 0°?',()=>setOfs(0))">↺ Đặt lại 0°</button><button class="b" onclick="showAis()">📡 Nguồn HDG / ROT</button></div>
-  <p class="note">Ứng dụng tự cộng độ lệch từ (declination) theo vị trí để ra hướng Bắc thật. La bàn &amp; con quay của máy chỉ dùng khi không có AIS Pilot / la bàn tàu (hoặc khi chọn "La bàn máy" ở mục Cảm biến &amp; Kết nối). Trên hoa la bàn, mũi tàu lấy từ máy hiện chữ <b>MÁY</b>.</p>`,
+  <div class="grid"><button class="b" onclick="confirmBox('Đặt độ lệch lắp đặt về 0°?',()=>setOfs(0))">Đặt lại 0°</button><button class="b" onclick="showSources()">Nguồn dữ liệu</button></div>
+  <p class="note">Ứng dụng tự cộng độ lệch từ (declination) theo vị trí để ra hướng Bắc thật. La bàn &amp; con quay của máy chỉ dùng khi không có AIS Pilot / la bàn tàu (hoặc khi chọn "La bàn máy" ở mục Nguồn vị trí và la bàn). Trên hoa la bàn, mũi tàu lấy từ máy hiện chữ <b>MÁY</b>.</p>`,
   typeof back==='function'?back:showSettings);
   clearInterval(calTimer); calTimer=setInterval(()=>{ const c=$('calLive'); if(!c){ clearInterval(calTimer); calTimer=null; return; } c.innerHTML=calLive(); },700); }
 /* ================= Menu & Cài đặt ================= */
 function showMenu(){ const nAlm=set.alm.on!==false?Object.keys(alm).length:0, licSoon=licSt.ok&&licSt.exp-licNow()<7*86400000;
-  openPanel('Chức năng',`<div class="grid">
-  <button class="b" onclick="showWpts()">📍 Điểm đánh dấu</button><button class="b" onclick="showRoutes()">〰 Tuyến đường</button>
-  <button class="b" onclick="showTracks()">👣 Vết đi${rec?' (đang ghi)':''}</button><button class="b" onclick="startMode('measure')">📏 Đo khoảng cách</button>
-  <button class="b" onclick="showWeather()">🌬 Thời tiết biển</button><button class="b" onclick="showLayers()">▤ Hải đồ</button>
-  <button class="b" onclick="showAisList()">🚢 Tàu AIS (${ais.size})</button><button class="b p" onclick="showSettings()">⚙ Cài đặt${nAlm||licSoon?' (!)':''}</button></div>
-  <p class="note">Nhấn giữ trên hải đồ để đánh dấu điểm, đi tới, đo hoặc xem dự báo tại chỗ đó. Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức và thiết bị hàng hải.</p>`); }
+  const t=(i,l,f,on,bd)=>`<button class="${on?'on':''}" onclick="${f}">${ic(i)}<span>${l}</span>${bd?`<span class="badge">${bd}</span>`:''}</button>`;
+  openPanel('Chức năng',`<div class="mgl" style="margin-top:4px">Hành trình</div><div class="mg">
+  ${t('pin','Điểm','showWpts()')}${t('route','Tuyến','showRoutes()')}${t('track',rec?'Đang ghi vết':'Vết đi','showTracks()',!!rec)}${t('ruler','Đo',"startMode('measure')")}</div>
+  <div class="mgl">Trên biển</div><div class="mg">
+  ${t('wind','Thời tiết','showWeather()')}${t('tide','Thủy triều','openAutoTide()')}${t('ais','Tàu AIS','showAisList()',false,'')}${t('anchor',anchor?'Đang canh neo':'Canh neo','showAnchor()',!!anchor)}</div>
+  <div class="mgl">Ứng dụng</div><div class="mg">
+  ${t('layers','Hải đồ','showLayers()')}${t(set.alm.on===false?'belloff':'bell','Báo động','showAlarms(showMenu)',false,nAlm||'')}${t('moon','Ban đêm','set.night=!set.night;saveSet();applyNight();redraw();showMenu()',!!set.night)}${t('gear','Cài đặt','showSettings()',false,licSoon?'!':'')}</div>
+  <p class="note" style="margin-top:8px">Nhấn giữ trên hải đồ để đánh dấu, đi tới, đo hoặc xem dự báo tại chỗ đó. Ứng dụng chỉ để tham khảo, không thay hải đồ chính thức.</p>`); }
 function showSettings(){ const sf=(f,d)=>{ try{ const v=f(); return v==null?d:v; }catch(e){ console.error('showSettings',e); return d; } };
   const isHead=set.mapOrient==='head', nAlm=sf(()=>set.alm&&set.alm.on!==false?Object.keys(alm).length:0,0);
   const licSoon=sf(()=>!!(licSt.ok&&licSt.exp-licNow()<7*86400000),false);
   const licSub=sf(()=>licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'Chưa kích hoạt','');
   const boatSub=sf(()=>{ const o=set.own||{}, L=+o.len, B=+o.beam, F=+o.fuelLph; return (L>0&&B>0?L.toFixed(0)+'×'+B.toFixed(0)+'m · ':'')+(+set.planKn||6)+' kn'+(F>0?' · '+F+' L/h':''); },'');
-  const almSub=sf(()=>set.alm&&set.alm.on===false?'Đang tạm tắt toàn bộ':(nAlm?`Đang có ${nAlm} cảnh báo`:'GPS · Neo · XTD · CPA/TCPA · Điểm'),'');
+  const almSub=sf(()=>set.alm&&set.alm.on===false?'Đang tắt toàn bộ':(nAlm?`Đang có ${nAlm} báo động`:'Đâm va, trôi neo, nước cạn, mất GPS, lệch tuyến'),'');
   const gpxSub=sf(()=>`${(wpts||[]).length} điểm · ${(routes||[]).length} tuyến · ${(tracks||[]).length} vết`,'');
-  openPanel('⚙ Cài đặt',`
-  <h3 style="margin-top:4px">🧭 Hướng bản đồ</h3>
-  <div class="seg">
-    <button class="${!isHead?'on':''}" onclick="setMapOrient('north');showSettings()">🧭 Hướng Bắc thực</button>
-    <button class="${isHead?'on':''}" onclick="setMapOrient('head');showSettings()">▲ Hướng mũi tàu</button>
-  </div>
-  <p class="note" style="margin-top:0">${isHead?'Hải đồ và hoa la bàn tự xoay theo hướng mũi tàu (ưu tiên HDG từ la bàn, không có sẽ dùng hướng đi COG).':'Hướng Bắc thực luôn ở trên cùng (North-Up); mũi tên trên hoa la bàn xoay chỉ hướng tàu.'}</p>
-  <div class="card-grp">
-    <div class="cg-row"><div class="lbl">Hiện hoa la bàn (hướng &amp; tốc độ)</div>${tgHtml(set.compassShow!==false,'set.compassShow=this.checked;saveSet();updCompassVis()')}</div>
-    <div class="cg-row"><div class="lbl">Chế độ ban đêm</div>${tgHtml(set.night,'set.night=this.checked;saveSet();applyNight()')}</div>
-  </div>
-  <h3 style="margin-top:14px">Quản lý &amp; Thiết bị</h3>
-  <div class="set-row" onclick="showBoatSettings()"><div class="ic">🚤</div><div class="g"><b>Cài đặt tàu</b><small>${esc(boatSub)}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showAis()"><div class="ic">📡</div><div class="g"><b>Cảm biến &amp; Kết nối</b><small>${esc(String(aisStatus||''))} · ${ais.size} tàu AIS</small></div><span class="ch">›</span></div>
-  ${NA&&NA.bgMode?`<div class="set-row"><div class="ic">🌙</div><div class="g"><b>Chạy nền khi tắt màn hình</b><small>Giữ GPS, AIS, cảnh báo neo/CPA và lệnh máy lái khi tắt màn hình (có thông báo nhỏ trên thanh trạng thái)</small></div>${tgHtml(set.bg!==false,'setBg(this.checked)')}</div>`:''}
-  <div class="set-row" onclick="showCompassCal(showSettings)"><div class="ic">🧭</div><div class="g"><b>Hiệu chỉnh la bàn</b><small>${esc(sf(calSub,''))}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showAlarms()"><div class="ic">⚠</div><div class="g"><b>Báo động &amp; Cảnh báo${nAlm?`<span class="badge">${nAlm}</span>`:''}</b><small>${esc(almSub)}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showGpx()"><div class="ic">⇅</div><div class="g"><b>Nhập / Xuất GPX</b><small>${esc(gpxSub)}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showLicense()"><div class="ic">🔑</div><div class="g"><b>Bản quyền${licSoon?'<span class="badge">!</span>':''}</b><small>${esc(licSub)}</small></div><span class="ch">›</span></div>
-  <div class="set-row" onclick="showInfo()"><div class="ic">ℹ</div><div class="g"><b>Thông tin</b><small>Hải đồ VN v${APP_VER} · Liên hệ hỗ trợ</small></div><span class="ch">›</span></div>`,showMenu); }
-function showGpx(){ openPanel('Nhập / Xuất GPX',`<div class="grid"><button class="b p" onclick="NA?NA.importGpx():toast('Chỉ dùng được trong app Android')">⬇ Nhập tệp GPX</button><button class="b p" onclick="exportGpx()">⬆ Xuất tệp GPX</button></div>
+  const row=(i,t,sub,f,bd)=>`<div class="set-row" onclick="${f}"><div class="ic">${ic(i)}</div><div class="g"><b>${t}${bd?`<span class="badge">${bd}</span>`:''}</b><small>${esc(sub)}</small></div><span class="ch">›</span></div>`;
+  const nOn=sf(()=>set.conns.filter(c=>c.on).length,0);
+  openPanel('Cài đặt',`
+  <div class="mgl" style="margin-top:4px">Tàu và thiết bị</div><div class="card-grp">
+  ${row('ship','Tàu của tôi',boatSub,'showBoatSettings()')}
+  ${row('plug','Kết nối thiết bị',nOn?String(aisStatus||''):'AIS, GPS tàu, la bàn, máy lái','showConns()')}
+  ${row('compass','Nguồn vị trí và la bàn',sf(calSub,''),'showSources()')}
+  ${row('ais','Tàu AIS',set.aiso.show===false?'Đang ẩn trên hải đồ':ais.size+' tàu đang thấy','showAisSet()')}</div>
+  <div class="mgl">An toàn</div><div class="card-grp">
+  ${row('bell','Báo động',almSub,'showAlarms(showSettings)',nAlm||'')}</div>
+  <div class="mgl">Hiển thị và dữ liệu</div><div class="card-grp">
+  ${row('eye','Hiển thị bản đồ',(isHead?'Theo mũi tàu':'Hướng Bắc ở trên')+(set.night?' · ban đêm':''),'showDisplay()')}
+  ${row('file','Sao lưu, chuyển máy (GPX)',gpxSub,'showGpx()')}</div>
+  <div class="mgl">Ứng dụng</div><div class="card-grp">
+  ${row('key','Bản quyền',licSub,'showLicense()',licSoon?'!':'')}
+  ${row('info','Thông tin, hỗ trợ','Phiên bản '+APP_VER,'showInfo()')}</div>`,showMenu); }
+/* ---- Hiển thị bản đồ: gom mọi tuỳ chọn nhìn vào một chỗ ---- */
+function showDisplay(){ const isHead=set.mapOrient==='head', sw=(l,sub,on,f)=>`<div class="cg-row"><div class="lbl">${l}${sub?`<small>${sub}</small>`:''}</div>${tgHtml(on,f)}</div>`;
+  openPanel('Hiển thị bản đồ',`
+  <div class="seg"><button class="${!isHead?'on':''}" onclick="setMapOrient('north',1);showDisplay()">Hướng Bắc ở trên</button><button class="${isHead?'on':''}" onclick="setMapOrient('head',1);showDisplay()">Xoay theo mũi tàu</button></div>
+  <div class="card-grp">${sw('Chế độ ban đêm','',set.night,'set.night=this.checked;saveSet();applyNight();redraw()')}
+  ${sw('Hoa la bàn','Chạm vào hoa la bàn để đổi hướng bản đồ',set.compassShow!==false,'set.compassShow=this.checked;saveSet();updCompassVis()')}
+  ${sw('Ô thủy triều trên hải đồ','Tự tải khi có mạng',set.tideBox!==false,'setTideBox(this.checked)')}</div>
+  <div class="mgl">Bám theo tàu</div>
+  <div class="cl">Cách giữ tàu trên màn hình</div><select onchange="set.followMode=this.value;saveSet();if(follow&&!followPaused)keepVesselInView(true)">
+   <option value="lock" ${set.followMode!=='edge'?'selected':''}>Bản đồ luôn chạy theo tàu</option>
+   <option value="edge" ${set.followMode==='edge'?'selected':''}>Chỉ dời bản đồ khi tàu gần mép</option></select>
+  <div class="cl">Sau khi kéo xem chỗ khác</div><select onchange="set.followReturnSec=+this.value;saveSet()">
+   <option value="10" ${+set.followReturnSec===10?'selected':''}>Tự về tàu sau 10 giây</option>
+   <option value="15" ${(+set.followReturnSec||15)===15&&set.followReturnSec!==0?'selected':''}>Tự về tàu sau 15 giây</option>
+   <option value="30" ${+set.followReturnSec===30?'selected':''}>Tự về tàu sau 30 giây</option>
+   <option value="0" ${set.followReturnSec===0?'selected':''}>Không tự về</option></select>
+  <div class="card-grp">${sw('Nhìn xa về phía trước mũi tàu','',set.followLookAhead!==false,'set.followLookAhead=this.checked;saveSet();if(follow&&!followPaused)keepVesselInView(true)')}</div>
+  <div class="mgl">Khác</div>
+  <div class="cl">Kiểu toạ độ</div><select onchange="set.fmt=this.value;saveSet();updTop();updTideBox()"><option value="dms" ${set.fmt!=='dm'?'selected':''}>Độ, phút, giây: 10°21'30.0"N</option><option value="dm" ${set.fmt==='dm'?'selected':''}>Độ, phút thập phân: 10°21.500'N</option></select>
+  <div class="cl">Tốc độ tải hải đồ</div><select onchange="setPerf(this.value)">
+   <option value="max" ${P.mode==='max'?'selected':''}>Nhanh nhất (máy ấm và tốn pin hơn)</option>
+   <option value="bal" ${P.mode==='bal'?'selected':''}>Cân bằng</option>
+   <option value="eco" ${P.mode==='eco'?'selected':''}>Tiết kiệm pin</option></select>`,showSettings); }
+function showGpx(){ openPanel('Sao lưu, chuyển máy',`<div class="grid"><button class="b p" onclick="exportGpx()">${ic('up')}Xuất tất cả</button><button class="b" onclick="NA?NA.importGpx():toast('Chỉ dùng được trong app')">${ic('down')}Nhập tệp</button></div>
   <p class="note"><b>Nhập:</b> thêm điểm, tuyến, vết từ tệp .gpx (từ máy định vị, Navionics, OpenCPN…) vào app, không xoá dữ liệu đang có.<br><b>Xuất:</b> lưu toàn bộ ${wpts.length} điểm, ${routes.length} tuyến, ${tracks.length} vết ra một tệp .gpx để sao lưu hoặc chuyển sang máy khác.</p>`,showSettings); }
 function showInfo(){ openPanel('Thông tin',`<div class="info"><p style="font-size:18px"><b>Hải đồ VN</b> · phiên bản ${APP_VER}${PC?' · Windows':''}</p>
-  <p>Phần mềm tạo bởi <b>Mr Công</b><br>📞 <b>0586 568 569</b></p>
-  <p onclick="showLicense()" style="cursor:pointer">🔑 Bản quyền: <b>${licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'chưa kích hoạt'}</b> ›</p>
+  <p>Phần mềm tạo bởi <b>Mr Công</b><br><b>0586 568 569</b></p>
+  <p onclick="showLicense()" style="cursor:pointer">Bản quyền: <b>${licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'chưa kích hoạt'}</b> ›</p>
   <p>Chuyên cung cấp:<br>• Phần mềm hàng hải<br>• Máy tính bảng, iPad đi biển<br>• AIS Pilot Plug Wi‑Fi và thiết bị AIS<br>• Lắp đặt, hướng dẫn sử dụng…</p>
-  <div class="grid"><button class="b p" onclick="openUrl('tel:0586568569')">📞 Gọi điện</button><button class="b p" onclick="openUrl('https://zalo.me/0586568569')">💬 Nhắn Zalo</button></div>
+  <div class="grid"><button class="b p" onclick="openUrl('tel:0586568569')">Gọi điện</button><button class="b p" onclick="openUrl('https://zalo.me/0586568569')">Nhắn Zalo</button></div>
   <p class="note">Dữ liệu bản đồ: © OpenStreetMap, OpenSeaMap. Thời tiết: PassageWeather.com, Open-Meteo.<br>Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức, thiết bị hàng hải và việc quan sát của người đi biển.</p></div>`,showSettings); }
 
 
@@ -2431,7 +2604,7 @@ function showNotice(){ if(!notices.length) return;
   if(licSt.ok&&licSt.type==='paid'){ hideNotice(); return; }                  // máy đã mua bản quyền: không hiện quảng cáo
   if(Object.keys(alm).length||$('modal').style.display==='flex') return;      // không che báo động / hộp thoại
   const t=notices[noticeIdx%notices.length]; noticeIdx++;
-  $('ntext').textContent='📢 '+t; const n=$('notice');
+  $('ntext').textContent=t; const n=$('notice');
   n.style.display='none'; void n.offsetWidth; n.style.display='block';
   clearTimeout(noticeT); noticeT=setTimeout(hideNotice,20000); }
 function hideNotice(e){ if(e) e.stopPropagation(); clearTimeout(noticeT); $('notice').style.display='none'; }
@@ -2440,6 +2613,11 @@ setTimeout(async()=>{ await fetchNotices(); showNotice(); },8000);
 setInterval(()=>{ if(Date.now()-noticeFetchT>15*60000) fetchNotices(); showNotice(); },3*60000);
 window.addEventListener('online',fetchNotices);
 if(anchor) redraw();
+renderAlarms(); updMob();
+{ const nv=store.load('nav');      // app bị tắt giữa chừng: hỏi để chạy tiếp tuyến, không tự ý lái
+  if(nv&&nv.pts&&nv.pts.length&&Date.now()-nv.t<12*3600000) setTimeout(()=>{ if(nav||$('modal').style.display==='flex') return;
+    actSheet('Tiếp tục dẫn đường?',esc(nv.name)+' · đang tới điểm '+(nv.idx+1)+'/'+nv.pts.length+' lúc '+hhmm(nv.t),[['go','Tiếp tục',()=>{ startNav(nv.name,nv.pts,nv.idx); if(nv.from){ nav.from=nv.from; saveNav(); updNav(); } }],['stop','Không, kết thúc tuyến',()=>saveNav(),'r']]); },1800); }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(rec) store.save('rec',rec); if(nav) saveNav(); saveSet(); } });   // lưu ngay khi rời app, không mất đoạn vết cuối
 if(!NA && navigator.geolocation) navigator.geolocation.watchPosition(p=>window.onGps(p.coords.latitude,p.coords.longitude,p.coords.speed==null?-1:p.coords.speed,p.coords.heading==null?-1:p.coords.heading,p.coords.accuracy,p.timestamp),()=>{}, {enableHighAccuracy:true});
 if(NA) NA.ready();
 try{ sensApply(); }catch(e){}

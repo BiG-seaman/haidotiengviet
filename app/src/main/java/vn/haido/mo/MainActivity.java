@@ -1026,6 +1026,10 @@ public class MainActivity extends Activity implements LocationListener {
             });
         }
         @JavascriptInterface public boolean bgOn() { return NavService.running; }
+        /** Thoát hẳn (đã hỏi lại người dùng khi đang dẫn đường / canh neo). */
+        @JavascriptInterface public void exitApp() { ui.post(() -> { bgWanted = false; finishAndRemoveTask(); }); }
+        /** Thu nhỏ app, dịch vụ nền vẫn giữ GPS, AIS và báo động. */
+        @JavascriptInterface public void minimize() { ui.post(() -> moveTaskToBack(true)); }
 
         @JavascriptInterface public void sensorStart() { ui.post(() -> { if (psens != null) psens.start(); }); }
         @JavascriptInterface public void sensorStop() { ui.post(() -> { if (psens != null) psens.stop(); }); }
