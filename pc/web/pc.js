@@ -13,6 +13,8 @@
     deleteChart:id=>{ try{ sx('POST','/api/delete_chart?id='+encodeURIComponent(id),''); }catch(e){} },
     importGpx:()=>{ post('/api/import_gpx').then(t=>{ if(t&&window.onGpxImported) onGpxImported(t); }); },
     exportGpx:(n,c)=>{ post('/api/export_gpx?name='+encodeURIComponent(n),c).then(t=>{ if(t&&window.onToast) onToast(t); }); },
+    exportFile:(n,m,c)=>{ post('/api/export_file?name='+encodeURIComponent(n),c).then(t=>{ if(t&&window.onToast) onToast(t); }); },
+    printHtml:(n,h)=>{ post('/api/print_html?name='+encodeURIComponent(n),h); },
     alarm:on=>{ clearInterval(alarmT); if(on){ const f=()=>{ tone(880,350); setTimeout(()=>tone(660,350),420); }; f(); alarmT=setInterval(f,1300); } },
     beep:()=>tone(1000,300),
     aisConnect:(h,p,pr)=>{ post(`/api/ais_connect?host=${encodeURIComponent(h)}&port=${encodeURIComponent(p)}&proto=${encodeURIComponent(pr)}`); },

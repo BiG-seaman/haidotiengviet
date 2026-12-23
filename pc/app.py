@@ -9,8 +9,8 @@ Dùng chung giao diện (web/index.html) với app Android. Phần này thay cho
 - hộp thoại chọn/lưu tệp của Windows.
 Cửa sổ dùng Microsoft Edge WebView2 (qua pywebview). Nếu không có, mở bằng Edge/trình duyệt.
 """
-import hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
-import secrets, shutil, urllib.parse, urllib.request, webbrowser
+import base64, hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
+import pathlib, secrets, shutil, tempfile, urllib.parse, urllib.request, webbrowser
 
 APP_NAME = "Hải đồ VN"
 UA = "HaiDoVN-PC/1.0 (Windows; ung dung hai do ca nhan)"
@@ -845,6 +845,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(b)
                 return self.send(200, ("Đã xuất tệp GPX: " + path).encode("utf-8"))
+            if p == "/api/export_file":      # báo cáo Excel (nội dung base64)
+                name = q.get("name", "bao-cao.xlsx")
+                ext = os.path.splitext(name)[1] or ".xlsx"
+                with DIALOG_LOCK:
+                    path = dialog("save", False, ["Excel (*%s)" % ext], name)
+                if not path:
+                    return self.send(200, b"")
+                if not path.lower().endswith(ext):
+                    path += ext
+                with open(path, "wb") as f:
+                    f.write(base64.b64decode(b))
+                return self.send(200, ("Đã lưu báo cáo: " + path).encode("utf-8"))
+            if p == "/api/print_html":       # mở báo cáo trong trình duyệt để in / lưu PDF
+                safe = re.sub(r"[^\w-]+", "_", q.get("name", "bao-cao")) or "bao-cao"
+                path = os.path.join(tempfile.gettempdir(), safe + ".html")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(b.replace("</body>", "<script>window.onload=function(){window.print()}</script></body>"))
+                webbrowser.open(pathlib.Path(path).as_uri())
+                return self.send(204)
             if p == "/api/open_url":
                 if b.startswith(("http://", "https://")):
                     webbrowser.open(b)

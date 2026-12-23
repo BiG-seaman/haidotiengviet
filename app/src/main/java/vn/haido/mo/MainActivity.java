@@ -54,7 +54,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     static final String HOST = "haido.local";
     static final String UA = "HaiDoMo/1.0 (Android; ung dung hai do ca nhan)";
-    static final int REQ_LOC = 1, REQ_MBT = 10, REQ_GPX_IN = 11, REQ_GPX_OUT = 12;
+    static final int REQ_LOC = 1, REQ_MBT = 10, REQ_GPX_IN = 11, REQ_GPX_OUT = 12, REQ_FILE_OUT = 13;
 
     WebView web;
     PhoneSensors psens;
@@ -96,6 +96,8 @@ public class MainActivity extends Activity implements LocationListener {
     final java.util.concurrent.atomic.AtomicInteger rr = new java.util.concurrent.atomic.AtomicInteger();
     final int POOL = Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors() * 3 / 4));
     String pendingGpx = null;
+    byte[] pendingFile = null;      // báo cáo Excel đang chờ người dùng chọn chỗ lưu
+    WebView printWeb = null;        // giữ tham chiếu tới khi in xong, nếu không trang in bị thu hồi giữa chừng
 
     // báo động
     ToneGenerator tone;
@@ -939,6 +941,15 @@ public class MainActivity extends Activity implements LocationListener {
                     js("window.onGpxImported&&onGpxImported(" + JSONObject.quote(new String(d, StandardCharsets.UTF_8)) + ")");
                 } catch (Exception e) { toast("Không đọc được tệp"); }
             }).start();
+        } else if (req == REQ_FILE_OUT && pendingFile != null) {
+            final byte[] b = pendingFile; pendingFile = null;
+            new Thread(() -> {
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                    if (o == null) throw new Exception("null");
+                    o.write(b);
+                    toast("Đã lưu báo cáo");
+                } catch (Exception e) { toast("Không ghi được tệp"); }
+            }, "file-out").start();
         } else if (req == REQ_GPX_OUT && pendingGpx != null) {
             final String gpx = pendingGpx; pendingGpx = null;
             // ghi tệp ở luồng nền (tuyến/vết dài có thể vài MB), không làm khựng giao diện
@@ -1116,6 +1127,41 @@ public class MainActivity extends Activity implements LocationListener {
                 i.setType("application/gpx+xml");
                 i.putExtra(Intent.EXTRA_TITLE, name);
                 try { startActivityForResult(i, REQ_GPX_OUT); } catch (Exception e) { toast("Không mở được trình lưu tệp"); }
+            });
+        }
+
+        /** Lưu tệp nhị phân (báo cáo Excel) vào nơi người dùng chọn. */
+        @JavascriptInterface public void exportFile(final String name, final String mime, String b64) {
+            final byte[] b;
+            try { b = android.util.Base64.decode(b64, android.util.Base64.DEFAULT); } catch (Exception e) { toast("Không tạo được tệp"); return; }
+            ui.post(() -> {
+                pendingFile = b;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_FILE_OUT); } catch (Exception e) { pendingFile = null; toast("Không mở được trình lưu tệp"); }
+            });
+        }
+
+        /** Mở màn hình in của Android (in ra máy in hoặc "Lưu dưới dạng PDF"). */
+        @JavascriptInterface public void printHtml(final String title, final String html) {
+            ui.post(() -> {
+                final WebView w = new WebView(MainActivity.this);
+                printWeb = w;
+                w.setWebViewClient(new WebViewClient() {
+                    boolean done = false;
+                    @Override public void onPageFinished(WebView v, String url) {
+                        if (done) return;
+                        done = true;
+                        try {
+                            android.print.PrintManager pm = (android.print.PrintManager) getSystemService(Context.PRINT_SERVICE);
+                            pm.print(title, v.createPrintDocumentAdapter(title), new android.print.PrintAttributes.Builder()
+                                    .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+                        } catch (Exception e) { toast("Máy này không hỗ trợ in / lưu PDF"); }
+                    }
+                });
+                w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
             });
         }
 
