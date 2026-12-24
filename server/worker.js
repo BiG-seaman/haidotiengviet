@@ -16,7 +16,7 @@
 //     /cyd/test?amount=N thiết bị/chủ máy tạo 1 giao dịch thử để nghe loa đọc
 //     /cyd/voice/*       thiết bị tự tải bộ giọng đọc về thẻ SD
 //     Nên gắn D1 tên PAYDB để báo gần như tức thì; không gắn thì dùng KV (có thể trễ tới ~60 giây)
-const TRIAL_DAYS = 7; const trialDays = p => /^draftsurvey/i.test(String(p || "")) ? 15 : /^sotay/i.test(String(p || "")) ? 14 : TRIAL_DAYS;   // Draft Survey Pro: 15 ngày
+const TRIAL_DAYS = 7; const trialDays = p => /^draftsurvey/i.test(String(p || "")) ? 7 : /^sotay/i.test(String(p || "")) ? 7 : TRIAL_DAYS;   // Draft Survey Pro: 7 ngày
 const EPOCH = Date.UTC(2025, 0, 1);
 const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
