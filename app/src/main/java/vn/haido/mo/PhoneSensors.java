@@ -15,7 +15,8 @@ import android.view.WindowManager;
  * Hướng mũi tàu (Heading) và tốc độ quay trở (ROT) từ cảm biến của điện thoại:
  *  - Heading: cảm biến xoay tổng hợp (Rotation Vector = la bàn + con quay + gia tốc), cộng độ lệch từ (declination)
  *    theo vị trí GPS để ra hướng thật. Máy nằm ngang: lấy theo cạnh trên màn hình; máy dựng đứng: lấy theo hướng camera sau.
- *  - ROT: con quay (gyroscope) chiếu lên phương thẳng đứng (theo trọng lực) nên đặt máy nghiêng thế nào cũng đúng.
+ *  - ROT: con quay (gyroscope) chiếu lên phương thẳng đứng (theo trọng lực) nên đặt máy nghiêng thế nào cũng đúng;
+ *    RotFilter khử độ trôi và nhiễu để máy đứng yên thì ROT = 0, không nhảy số.
  * Gửi về JS khoảng 4 lần/giây: onPhoneSensor(hdgThật, rot°/phút, độChínhXác 0..3, kiểu "flat"/"up", declination, cóConQuay, saiSố°)
  */
 class PhoneSensors implements SensorEventListener {
@@ -32,7 +33,9 @@ class PhoneSensors implements SensorEventListener {
     private double hSin = 0, hCos = 0; private boolean hHave = false; private long hT = 0;
     private boolean upright = false;
     private final float[] g = new float[3]; private boolean gHave = false;
-    private double rot = 0; private boolean rotHave = false; private long gyroT = 0;
+    private final RotFilter rf = new RotFilter(); private boolean rotHave = false; private long gyroT = 0, gyroNs = 0;
+    private final double[] w0 = new double[3];                      // trung bình trượt của ba trục con quay, để biết máy có đang bị rung/lắc
+    private double qSin = 0, qCos = 0; private long qNs = 0;          // hướng lọc chậm ~1 giây, chỉ để RotFilter xét máy có đứng yên
     private int acc = -1, magAcc = -1; private double accDeg = -1;
     private volatile float decl = 0; private long declT = 0;
 
@@ -59,7 +62,7 @@ class PhoneSensors implements SensorEventListener {
 
     void resume() {
         if (!wanted || running || sm == null) return;
-        running = true; hHave = false; rotHave = false; gHave = false;
+        running = true; hHave = false; rotHave = false; gHave = false; gyroNs = 0; qNs = 0; rf.reset();
         if (rotVec != null) sm.registerListener(this, rotVec, SensorManager.SENSOR_DELAY_GAME);
         if (gyro != null) sm.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME);
         if (grav != null) sm.registerListener(this, grav, SensorManager.SENSOR_DELAY_GAME);
@@ -116,6 +119,8 @@ class PhoneSensors implements SensorEventListener {
             if (!hHave) { hSin = s; hCos = c; hHave = true; }
             else { hSin += (s - hSin) * 0.2; hCos += (c - hCos) * 0.2; }
             hT = System.currentTimeMillis();
+            double q = qNs == 0 ? 1 : 1 - Math.exp(-Math.max(0, e.timestamp - qNs) / 1e9); qNs = e.timestamp;
+            qSin += (s - qSin) * q; qCos += (c - qCos) * q;
         } else if (t == Sensor.TYPE_GRAVITY || t == Sensor.TYPE_ACCELEROMETER) {
             float k = t == Sensor.TYPE_GRAVITY ? 0.5f : 0.08f;      // gia tốc kế thô: lọc mạnh để còn lại trọng lực
             if (!gHave) { g[0] = e.values[0]; g[1] = e.values[1]; g[2] = e.values[2]; gHave = true; }
@@ -127,10 +132,15 @@ class PhoneSensors implements SensorEventListener {
             // tốc độ quay quanh phương thẳng đứng; dương = quay ngược chiều kim đồng hồ (sang trái) → đổi dấu: dương = sang phải (mạn phải)
             double wz = (e.values[0] * g[0] + e.values[1] * g[1] + e.values[2] * g[2]) / n;
             double r = -Math.toDegrees(wz) * 60.0;                    // °/phút
-            long now = System.currentTimeMillis();
-            double dt = gyroT == 0 ? 0.02 : Math.min(0.5, (now - gyroT) / 1000.0); gyroT = now;
-            double a = 1 - Math.exp(-dt / 1.5);                         // làm mượt ~1,5 giây (sóng làm máy rung)
-            if (!rotHave) { rot = r; rotHave = true; } else rot += (r - rot) * a;
+            double dt = gyroNs == 0 ? 0.02 : (e.timestamp - gyroNs) / 1e9, d = 0;
+            for (int i = 0; i < 3; i++) {
+                double w = Math.toDegrees(e.values[i]) * 60;
+                if (gyroNs == 0) w0[i] = w;
+                d += (w - w0[i]) * (w - w0[i]); w0[i] += (w - w0[i]) * 0.05;
+            }
+            gyroNs = e.timestamp; gyroT = System.currentTimeMillis();
+            boolean hOk = hHave && gyroT - hT < 2000;
+            rf.add(r, Math.sqrt(d / 3), hOk ? Math.toDegrees(Math.atan2(qSin, qCos)) : Double.NaN, dt); rotHave = true;
         } else if (t == Sensor.TYPE_MAGNETIC_FIELD) {
             // chỉ dùng để biết độ chính xác (cần hiệu chỉnh hay chưa)
         }
@@ -152,7 +162,7 @@ class PhoneSensors implements SensorEventListener {
                 hd = ((hd % 360) + 360) % 360;
                 hs = String.format(java.util.Locale.US, "%.2f", hd);
             }
-            String rs = rotHave && now - gyroT < 2000 ? String.format(java.util.Locale.US, "%.2f", rot) : "null";
+            String rs = rotHave && now - gyroT < 2000 ? String.format(java.util.Locale.US, "%.0f", rf.value()) : "null";
             int a = magAcc >= 0 ? magAcc : acc;
             out.send("window.onPhoneSensor&&onPhoneSensor(" + hs + "," + rs + "," + a + ",'" + (upright ? "up" : "flat") + "',"
                     + String.format(java.util.Locale.US, "%.2f", decl) + "," + (gyro != null) + ","

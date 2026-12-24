@@ -563,7 +563,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.33';
+const APP_VER='1.34';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -669,7 +669,7 @@ function updCompass(){
   if(hl) hl.textContent=vh.lbl+(vh.lbl==='HDG'&&vh.ok&&ship.hdgKind==='phone'?' · MÁY':'');
   const ra=$('cr-rot-arc'), rt=$('cr-rot'), rotOk=set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)&&ship.rot!=null&&isFinite(ship.rot);
   if(rt){ rt.style.display=rotOk?'':'none';
-    if(rotOk){ const rv=ship.rot; rt.textContent='ROT '+(rv>=0.3?'▸ +':(rv<=-0.3?'◂ ':''))+rv.toFixed(Math.abs(rv)<10?1:0)+'°';
+    if(rotOk){ const rv=ship.rot; rt.textContent='ROT '+(rv>=0.3?'▸ +':(rv<=-0.3?'◂ ':''))+rv.toFixed(rotDec(rv))+'°';
       rt.setAttribute('fill',rv>=0.3?'#7ee787':(rv<=-0.3?'#ff8a80':'#cfe3ef')); } }
   if(ra){ const rv=rotOk?ship.rot:0, span=Math.max(-150,Math.min(150,rv*2));
     if(!rotOk||Math.abs(span)<1.2){ ra.style.display='none'; }
@@ -1087,6 +1087,7 @@ const ship={sog:null,sogT:0,cog:null,cogT:0,hdg:null,hdgT:0,rot:null,rotT:0,dept
 const nmeaCount={gps:0,hdg:0,ais:0};
 const rotCalc={ang:null,t:0,val:null};
 const fresh=(t,ms)=>t&&Date.now()-t<ms;
+const rotDec=rv=>ship.rotKind==='phone'||Math.abs(rv)>=10?0:1;      // con quay điện thoại chỉ chính xác tới số nguyên
 function calcRot(ang){
   if(set.sens.rotSrc!=='calc'||!isFinite(ang)) return;
   const now=Date.now();
@@ -1162,7 +1163,7 @@ function updTop(){ const show=(id,on)=>{ $(id).style.display=on?'':'none'; };
   const dup=set.compassShow!==false&&W<620;      // màn hình hẹp: mũi tàu và tốc độ quay đã có trên hoa la bàn, không lặp lại ở thanh trên
   show('bhdg',h&&!dup); if(h){ $('hdg').textContent=fmt3(ship.hdg); $('hdgsrc').textContent=ship.hdgKind==='phone'?' (máy)':''; }
   show('brot',r&&!dup); if(r){ const re=$('rot'), rv=ship.rot;
-    re.textContent=(rv>=0.2?'▸ ':(rv<=-0.2?'◂ ':''))+Math.abs(rv).toFixed(Math.abs(rv)<10?1:0);
+    re.textContent=(rv>=0.2?'▸ ':(rv<=-0.2?'◂ ':''))+Math.abs(rv).toFixed(rotDec(rv));
     re.className='v'+(rv>=0.2?' stbd':(rv<=-0.2?' port':'')); }
   show('bdep',d); if(d){ $('dep').textContent=ship.depth<10?ship.depth.toFixed(1):Math.round(ship.depth); $('dep').style.color=alm.shallow?'#ff8a80':''; }
   posBanner(); }
@@ -1258,7 +1259,7 @@ function devStatus(){ const age=t=>t?Math.round((Date.now()-t)/1000)+' giây tr�
   const srcName=fix?(fix.src==='ship'?'GPS NMEA':(fix.src==='ais'?'GPS AIS':'GPS máy')):'chưa có';
   return `Kết nối: <b>${esc(aisStatus)}</b><br>GPS NMEA: <b>${shipFix?(fresh(shipFix.t,6000)?'đang nhận':'mất tín hiệu'):'chưa nhận'}</b> (${age(shipFix&&shipFix.t)})`+
     (aisOwnFix?` · AIS tàu mình: <b>${fresh(aisOwnFix.t,8000)?'đang nhận':'mất'}</b>`:'')+
-    `<br>Mũi tàu HDG: <b>${set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000)?fmt3(ship.hdg)+'°':'--'}</b> · ROT: <b>${set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)?ship.rot.toFixed(1)+'°/phút'+(ship.rotKind==='calc'?' (tự tính)':(ship.rotKind==='phone'?' (con quay máy)':'')):'--'}</b>`+(ship.hdgKind==='phone'&&fresh(ship.hdgT,10000)?' · HDG từ <b>la bàn máy</b>':'')+
+    `<br>Mũi tàu HDG: <b>${set.sens.hdgSrc!=='off'&&fresh(ship.hdgT,10000)?fmt3(ship.hdg)+'°':'--'}</b> · ROT: <b>${set.sens.rotSrc!=='off'&&fresh(ship.rotT,10000)?ship.rot.toFixed(rotDec(ship.rot))+'°/phút'+(ship.rotKind==='calc'?' (tự tính)':(ship.rotKind==='phone'?' (con quay máy)':'')):'--'}</b>`+(ship.hdgKind==='phone'&&fresh(ship.hdgT,10000)?' · HDG từ <b>la bàn máy</b>':'')+
     (fresh(ship.depthT,10000)?` · Độ sâu: <b>${ship.depth.toFixed(1)} m</b>`:'')+
     `<br>Đang dùng vị trí: <b>${srcName}</b> · Tàu AIS: <b>${ais.size}</b>`+
     (()=>{ const a=satInfo('ship'), b=satInfo('phone'); return (a?`<br>Vệ tinh GPS tàu: <b>${a.n}</b>${a.hdop!=null?' · HDOP <b>'+a.hdop.toFixed(1)+'</b>':''}`:'')+(b?`<br>Vệ tinh GPS máy: <b>${b.n}</b> đang dùng / ${b.seen} thấy được`:''); })(); }
@@ -2513,7 +2514,7 @@ function calLive(){ const ps=phoneSens, live=fresh(ps.t,3000), o=+set.sens.hdgOf
    <span>Hướng từ (la bàn thô)</span><b>${mag!=null?fmtDeg1(mag):'--'}</b>
    <span>Độ lệch từ tại chỗ (tự tính)</span><b>${ps.decl>0?'+':''}${(+ps.decl).toFixed(1)}°</b>
    <span>Độ lệch lắp đặt</span><b>${o>0?'+':''}${o.toFixed(1)}°</b>
-   <span>ROT (con quay)</span><b>${ps.rot!=null?(ps.rot>0?'+':'')+ps.rot.toFixed(1)+'°/phút':(ps.gyro?'--':'máy không có con quay')}</b>
+   <span>ROT (con quay)</span><b>${ps.rot!=null?(ps.rot>0?'+':'')+ps.rot.toFixed(0)+'°/phút':(ps.gyro?'--':'máy không có con quay')}</b>
    <span>Cách đặt máy</span><b>${ps.mode==='up'?'Dựng đứng (theo camera sau)':'Nằm ngang (theo cạnh trên)'}</b>
    <span>Độ chính xác</span><b style="color:${col}">${esc(ACC_TXT[ps.acc]||'Chưa rõ')}${ps.accDeg>0?' (±'+Math.round(ps.accDeg)+'°)':''}</b>
   </div>${fix&&fix.cog!=null&&fix.sog>=2?`<div class="note" style="margin-top:6px">Hướng đi COG hiện tại ${fmtDeg1(fix.cog)} · chênh với mũi tàu ${(()=>{const d=((fix.cog-(ps.h||0)+540)%360)-180;return (d>0?'+':'')+d.toFixed(1);})()}°</div>`:''}`; }
