@@ -30,7 +30,7 @@ body.night #notice .x{color:#e0b860}
 #navrow.on{display:block}
 #navrow .hd{display:flex;align-items:center;gap:8px;margin-bottom:1px}
 #navname{flex:1;min-width:0;font-size:13px;font-weight:600;color:#ffd54a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#navrow .cells .v{font-size:20px;color:#ffd54a}
+#navrow .cells .v{font-size:20px;color:#ffd54a} #navrow .cells{gap:6px 10px} #navrow .cells .c{flex:0 1 auto} #navrow .cells{justify-content:space-between}
 .mini{border:0;border-radius:8px;background:#1b3f58;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 @media (min-width:620px){
   #top{flex-direction:row;align-items:center;gap:8px 26px;flex-wrap:wrap}
@@ -1513,7 +1513,7 @@ function updNav(){ if(!nav) return; const t=nav.pts[nav.idx];
   const total=d+pathNm(nav.pts.slice(nav.idx));
   $('nbrg').textContent=fmt3(bearing(fix,t)); $('ndst').textContent=(d<10?d.toFixed(2):d.toFixed(1)); 
   const sp=navSpeed(), hrs=total/sp.kn;
-  $('nttg').textContent='Còn '+(hrs>=24?fmtDurL(hrs).replace(/ \d+ phút$/,''):fmtDur(hrs).replace('g',' giờ ').replace('ph',' phút'))+(sp.plan?' *':''); $('neta').textContent=fmtClock(hrs);
+  $('nttg').textContent='Còn '+(hrs>=24?fmtDurL(hrs).replace(/ \d+ phút$/,''):fmtDur(hrs).replace('g',' giờ ').replace('ph',' phút'))+(sp.plan?' *':''); $('neta').innerHTML=fmtClock(hrs).replace(/ (.+)/,'<i>$1</i>');      // sang ngày khác: ngày/tháng chữ nhỏ để không tràn ô
   if(Date.now()-(nav.sv||0)>60000){ nav.sv=Date.now(); saveNav(); }
   $('neta').parentNode.title=sp.plan?`* Tàu đang đứng: tính theo tốc độ dự kiến ${sp.kn} kn`:`Theo tốc độ trung bình ${sp.kn.toFixed(1)} kn, còn ${fmtNm(total)}`;
   const legLen=distNm(nav.from,t); const x=legLen>0.01?xteNm(nav.from,t,fix):0;

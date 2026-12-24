@@ -1141,7 +1141,7 @@ public class MainActivity extends Activity implements LocationListener {
                 android.net.NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork());
                 if (c == null || !c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "none";
                 if (!c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "wifi";
-                if (Build.VERSION.SDK_INT >= 28) return c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) ? "cell" : "roam";
+                if (android.os.Build.VERSION.SDK_INT >= 28) return c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) ? "cell" : "roam";
                 android.net.NetworkInfo i = cm.getActiveNetworkInfo();
                 return i != null && i.isRoaming() ? "roam" : "cell";
             } catch (Exception e) { return ""; }
