@@ -1134,6 +1134,19 @@ public class MainActivity extends Activity implements LocationListener {
             });
         }
 
+        /** Mạng đang dùng: none / wifi / cell / roam (chuyển vùng: app không tự tải để khỏi tốn tiền). */
+        @JavascriptInterface public String netKind() {
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                if (c == null || !c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "none";
+                if (!c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "wifi";
+                if (Build.VERSION.SDK_INT >= 28) return c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) ? "cell" : "roam";
+                android.net.NetworkInfo i = cm.getActiveNetworkInfo();
+                return i != null && i.isRoaming() ? "roam" : "cell";
+            } catch (Exception e) { return ""; }
+        }
+
         /** Lưu tệp nhị phân (báo cáo Excel) vào nơi người dùng chọn. */
         @JavascriptInterface public void exportFile(final String name, final String mime, String b64) {
             final byte[] b;

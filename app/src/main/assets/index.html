@@ -153,6 +153,8 @@ details.more summary::before{content:'▸ '}details.more[open] summary::before{c
 .sheet .sh-t+.sh-b,.sheet .sh-s+.sh-b{margin-top:10px}
 .sheet .sh-b .svgi{color:#7dc4f0}.sheet .sh-b.r,.sheet .sh-b.r .svgi{color:#ff9a94}.sheet .sh-b.c{justify-content:center;color:#a9c8dc}
 .lgs{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}.lgs div{min-width:0}.lgs span{display:block;font-size:12px;color:#8fb3c9}.lgs b{font-size:20px;font-variant-numeric:tabular-nums}.lgs i{font-style:normal;font-size:12px;color:#a9c4d4;margin-left:4px}
+.wxl{display:flex;margin-top:7px;border-radius:5px;overflow:hidden;font-size:11px;font-weight:700;color:#102a3c;line-height:17px}.wxl span{flex:1;padding-left:3px;min-width:0}.wxl i{background:#1b3f58;color:#fff;font-style:normal;padding:0 6px}
+.wxl span:nth-child(n+9){color:#fff}.wxn{height:38px;min-width:38px;justify-content:center;padding:0 9px}
 .bignum{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
 input[type=text],input[type=number],select{width:100%;padding:11px;border-radius:9px;border:1px solid #2c5874;background:#0b2233;color:#fff;font-size:16px;margin:4px 0 10px}
 label.sw{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #1d3d52}
@@ -563,7 +565,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.34';
+const APP_VER='1.35';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -862,6 +864,7 @@ function draw(){
   if(Math.abs(mapRotDeg)>=0.05){ ctx.translate(W/2,H/2); ctx.rotate(rotRad); ctx.translate(-W/2,-H/2); }
   activeLayers().forEach((L,i)=>drawLayer(L,i));
   ctx.restore();
+  if(wxv) drawWx();
   // vết đã lưu + vết đang ghi
   for(const t of tracks) if(t.show!==false) line(t.pts.map(p=>({lat:p[0],lon:p[1]})),'#8e24aa',2.5);
   drawTrip();
@@ -1016,7 +1019,7 @@ function tap(x,y){ const p=s2ll(x,y);
   if(mode){ modeTap(x,y); return; }
   if($('popup').style.display==='block'){ hidePopup(); return; }
   if(edgeHint&&Math.hypot(x-edgeHint.x,y-edgeHint.y)<=edgeHint.r){ resumeFollow(true); return; }
-  const h=hit(x,y); if(!h) return;
+  const h=hit(x,y); if(!h){ if(wxv){ wxv.pt=p; wxBar(); redraw(); } return; }
   if(h.type==='w') wptPopup(h.o,x,y);
   else { const a=h.o, id=h.id; let s=(a.aton?'Phao AIS':esc(shipType(a.stype)||'Tàu AIS'))+' · MMSI '+fmtMmsi(id)+'<br>Tốc độ '+(a.sog!=null?a.sog.toFixed(1)+' kn':'--')+' · Hướng '+(a.cog!=null&&a.cog<360?fmt3(a.cog)+'°':'--');
     if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,a))+' · P.vị '+fmt3(bearing(fix,a))+'°';
@@ -1075,6 +1078,7 @@ window.onBack=function(){ if($('modal').style.display==='flex'){ closeModal(); r
   if($('popup').style.display==='block'){ hidePopup(); return true; }
   if(mode){ endMode(); return true; }
   if(logView){ closeTrip(); return true; }
+  if(wxv){ wxClose(); return true; }
   // đang dẫn đường / canh neo / ghi vết mà bấm Quay lại: trước đây app thoát ngay, mất cảnh báo → phải hỏi lại
   const busy=[nav&&'dẫn đường',anchor&&'canh neo',rec&&'ghi vết đi',trip&&fix&&fix.sog>1&&'ghi nhật ký',mob&&'theo dõi người rơi xuống biển'].filter(Boolean);
   if(busy.length&&NA&&NA.exitApp){ actSheet('Đang '+busy.join(', '),'Thoát hẳn sẽ dừng định vị và tắt mọi báo động.',[
@@ -1413,7 +1417,7 @@ function showWpts(){ wptQ=''; openPanel('Điểm đánh dấu',`<div class="grid
   ${wpts.length>6?'<input type="text" placeholder="Tìm theo tên" style="margin-top:12px" oninput="wptQ=this.value;$(\'wlist\').innerHTML=wptRows()">':''}<div id="wlist">${wptRows()}</div>`); }
 
 /* ================= Đo & tạo tuyến ================= */
-function startMode(m,pts,editId){ logView=null; closePanel(); hidePopup(); mode=m; modePts=(pts||[]).map(p=>({...p})); modeHist=[]; modeEdit=editId||null; updMode(); redraw(); }
+function startMode(m,pts,editId){ wxOff(); logView=null; closePanel(); hidePopup(); mode=m; modePts=(pts||[]).map(p=>({...p})); modeHist=[]; modeEdit=editId||null; updMode(); redraw(); }
 function endMode(){ mode=null; modePts=[]; modeHist=[]; modeEdit=null; $('modebar').style.display='none'; $('bmob').style.display=''; redraw(); if(follow&&!followPaused) keepVesselInView(false); }
 function pushHist(){ modeHist.push(modePts.map(p=>({...p}))); if(modeHist.length>60) modeHist.shift(); }
 function undoMode(){ if(!modeHist.length) return; modePts=modeHist.pop(); updMode(); redraw(); }
@@ -1625,7 +1629,7 @@ function tripFuel(id){ const T=logT(id); ask('Dầu thực tế đã dùng (lít
 function tripName(id){ const T=logT(id); ask('Tên chuyến',T.name||logName(T),v=>{ T.name=String(v).trim().slice(0,80); logSave(id); }); }
 function tripNote(id){ const T=logT(id); ask('Ghi chú',T.note||'',v=>{ T.note=String(v).trim().slice(0,500); logSave(id); },'text',true); }
 function delTrip(id){ const i=logs.findIndex(x=>x.id===id); if(i<0) return; const T=logs[i]; logs.splice(i,1); store.save('log',logs); showLog(); toastUndo('Đã xoá '+logName(T),()=>{ logs.splice(i,0,T); store.save('log',logs); logRe(); }); }
-function viewTrip(id){ const T=logT(id); if(!T) return; if(mode) endMode(); logView=T; const la=T.pts.map(p=>p[1]), lo=T.pts.map(p=>p[2]); fitBounds([Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)]); closePanel();
+function viewTrip(id){ const T=logT(id); if(!T) return; wxOff(); if(mode) endMode(); logView=T; const la=T.pts.map(p=>p[1]), lo=T.pts.map(p=>p[2]); fitBounds([Math.min(...lo),Math.min(...la),Math.max(...lo),Math.max(...la)]); closePanel();
   const b=$('modebar'); b.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><b>${esc(logName(T))}</b><div class="note" style="padding:2px 0 0">${fmtNm(T.nm)} · ${logSpan(T)}</div></div><button class="mini" onclick="closeTrip()">Đóng</button></div>`; b.style.display='block'; $('bmob').style.display='none'; }
 function closeTrip(){ const T=logView; logView=null; if(!mode){ $('modebar').style.display='none'; $('bmob').style.display=''; } redraw(); if(T&&logT(T.id)) showTrip(T.id); }
 function drawTrip(){ if(!logView) return; const c='#00897b'; line(logView.pts.map(p=>({lat:p[1],lon:p[2]})),c,3.5);
@@ -1975,6 +1979,152 @@ const PW='https://www.passageweather.com/maps/';
 const wxLinks=()=>{ const l=(n,u)=>`<button class="b" onclick="openUrl('${u}')">${n}</button>`;
   return `<details class="more"><summary>Bản đồ gió, sóng, bão (mở trang PassageWeather)</summary><div class="grid" style="padding-top:0">${l('Biển Đông: gió, sóng',PW+'chinasea/mappage.htm')}${l('Biển Đông: mưa, tầm nhìn',PW+'chinasea/mappage3.htm')}${l('Biển Đông: nhiệt độ nước',PW+'chinasea/mappage2.htm')}${l('Eo Malacca',PW+'malacca/mappage.htm')}${l('Biển Nhật Bản',PW+'japan/mappage.htm')}${l('Tây Thái Bình Dương',PW+'micronesia/mappage.htm')}${l('Bắc Ấn Độ Dương',PW+'indian/mappage.htm')}${l('Vùng khác','https://www.passageweather.com/globalmap.htm')}</div></details>`; };
 function showWeather(){ showPointWeather(fix||s2ll(W/2,H/2)); }
+/* ================= Bản đồ gió, sóng, khí áp ngoại tuyến (NOAA GFS) =================
+   GitHub Actions (weather/build.py) đăng gói 7 ngày cho Biển Đông lên nhánh "weather"; app tự tải khi có mạng và giữ trong máy.
+   Mỗi khung giờ nén riêng, nên giờ nào đã qua thì xoá hẳn khỏi máy; hết hạn thì xoá cả gói. */
+set.wxa=Object.assign({auto:true,wifi:false},set.wxa||{});
+const WXG_SRC=['https://raw.githubusercontent.com/BiG-seaman/haidotiengviet/weather/','https://cdn.jsdelivr.net/gh/BiG-seaman/haidotiengviet@weather/'];
+let wxg=null, wxgBusy=false, wxgNext=0, wxgErr='', wxgFr=new Map(), wxv=null;
+const wxgFrames=()=>wxg?wxg.fr.length:0, wxgEnd=()=>wxg?wxg.t[wxg.t.length-1]:0;
+/* Giải nén deflate (raw) thuần JS: WebView cũ không có DecompressionStream */
+function inflateRaw(src,outLen){ const out=new Uint8Array(outLen); let sp=0,op=0,bb=0,bn=0;
+  const bits=n=>{ while(bn<n){ if(sp>=src.length) throw new Error('thiếu dữ liệu'); bb|=src[sp++]<<bn; bn+=8; } const v=bb&((1<<n)-1); bb>>>=n; bn-=n; return v; };
+  const tab=L=>{ const c=new Uint16Array(16), o=new Uint16Array(16), s=new Uint16Array(L.length); for(const l of L) c[l]++; c[0]=0; for(let i=1;i<16;i++) o[i]=o[i-1]+c[i-1]; L.forEach((l,i)=>{ if(l) s[o[l]++]=i; }); return {c,s}; };
+  const sym=T=>{ let code=0,first=0,idx=0; for(let l=1;l<16;l++){ code|=bits(1); const n=T.c[l]; if(code-n<first) return T.s[idx+code-first]; idx+=n; first=(first+n)<<1; code<<=1; } throw new Error('mã hỏng'); };
+  const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], ORD=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+  for(let last=0;!last;){ last=bits(1); const ty=bits(2);
+    if(ty===0){ bb=0; bn=0; const n=src[sp]|src[sp+1]<<8; sp+=4; if(sp+n>src.length||op+n>outLen) throw new Error('khối hỏng'); out.set(src.subarray(sp,sp+n),op); sp+=n; op+=n; continue; }
+    let lt,dt; if(ty===1){ lt=tab(Array.from({length:288},(_,i)=>i<144?8:i<256?9:i<280?7:8)); dt=tab(new Array(30).fill(5)); }
+    else if(ty===2){ const nl=bits(5)+257, nd=bits(5)+1, nc=bits(4)+4, cl=new Array(19).fill(0); for(let i=0;i<nc;i++) cl[ORD[i]]=bits(3); const ct=tab(cl), L=[];
+      while(L.length<nl+nd){ const s=sym(ct); if(s<16) L.push(s); else { const v=s===16?L[L.length-1]:0; let r=s===16?3+bits(2):s===17?3+bits(3):11+bits(7); while(r--) L.push(v); } } lt=tab(L.slice(0,nl)); dt=tab(L.slice(nl,nl+nd)); }
+    else throw new Error('khối lạ');
+    for(;;){ const s=sym(lt); if(s<256){ if(op>=outLen) throw new Error('dài quá'); out[op++]=s; } else if(s===256) break;
+      else { const len=LB[s-257]+bits(LE[s-257]), q=sym(dt), d=DB[q]+bits(q<4?0:(q>>1)-1); if(d>op||op+len>outLen) throw new Error('lùi sai'); for(let k=0;k<len;k++,op++) out[op]=out[op-d]; } } }
+  if(op!==outLen) throw new Error('sai độ dài'); return out; }
+const unb64=s=>{ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
+/* Tách gói tải về; kiểm tra giải nén được mọi khung rồi mới nhận, để gói hỏng không thay mất gói cũ */
+function wxgParse(buf){ const u=new Uint8Array(buf); if(String.fromCharCode(...u.subarray(0,4))!=='HDW1') throw new Error('sai định dạng'); const n=new DataView(buf).getUint32(4,true), H=JSON.parse(new TextDecoder().decode(u.subarray(8,8+n)));
+  let o=8+n; if(H.len.reduce((a,b)=>a+b,o)!==u.length) throw new Error('tệp thiếu'); const fr=H.len.map(l=>{ const z=u.subarray(o,o+l); o+=l; return z; });
+  for(const z of fr) inflateRaw(z,H.f.length*H.nx*H.ny);
+  return {run:H.run*1000,got:Date.now(),w:H.w,s:H.s,d:H.d,nx:H.nx,ny:H.ny,f:H.f,t:H.t.map(h=>(H.run+h*3600)*1000),fr:fr.map(b64)}; }
+/* Dữ liệu một khung giờ: mỗi lớp là một mảng, NaN = không có (đất) */
+function wxgFrame(i){ const G=wxg; if(!G||i<0||i>=G.fr.length) return null; const k=G.t[i]; let F=wxgFr.get(k); if(F) return F;
+  const N=G.nx*G.ny, r=inflateRaw(unb64(G.fr[i]),G.f.length*N), L={}; G.f.forEach((nm,j)=>{ const a=r.subarray(j*N,(j+1)*N); for(let q=1;q<N;q++) a[q]=(a[q]+a[q-1])&255; L[nm]=a; });
+  const fl=(fn)=>{ const a=new Float32Array(N); for(let q=0;q<N;q++) a[q]=fn(q); return a; }, s8=v=>(v>127?v-256:v)/2, ms=(a,k)=>fl(q=>a[q]===255?NaN:a[q]*k);
+  F={u:fl(q=>s8(L.u[q])),v:fl(q=>s8(L.v[q])),g:fl(q=>L.g[q]),p:fl(q=>(L.ph[q]*256+L.pl[q])/10+850),h:ms(L.h,.1),d:ms(L.d,1.5),c:ms(L.p,.2)}; F.sp=fl(q=>Math.hypot(F.u[q],F.v[q]));
+  if(wxgFr.size>12) wxgFr.delete(wxgFr.keys().next().value); wxgFr.set(k,F); return F; }
+/* Nội suy trong lưới; bỏ các góc là đất. near=true: lấy góc gần nhất (dùng cho hướng, chu kỳ) */
+function wxgAt(a,lat,lon,near){ const G=wxg, x=(lon-G.w)/G.d, y=(lat-G.s)/G.d; if(!(x>=0&&y>=0&&x<=G.nx-1&&y<=G.ny-1)) return NaN;
+  const i=Math.min(G.nx-2,x|0), j=Math.min(G.ny-2,y|0), fx=x-i, fy=y-j, q=j*G.nx+i; let s=0,w=0,bw=0,bv=NaN;
+  for(let c=0;c<4;c++){ const v=a[q+(c&1)+(c>>1)*G.nx], k=((c&1)?fx:1-fx)*((c>>1)?fy:1-fy); if(v===v){ s+=v*k; w+=k; if(k>bw){ bw=k; bv=v; } } }
+  return near?bv:(w>=.35?s/w:NaN); }
+const wxgIn=p=>!!wxg&&p.lat>=wxg.s&&p.lat<=wxg.s+(wxg.ny-1)*wxg.d&&p.lon>=wxg.w&&p.lon<=wxg.w+(wxg.nx-1)*wxg.d;
+function wxgPoint(F,p){ const u=wxgAt(F.u,p.lat,p.lon), v=wxgAt(F.v,p.lat,p.lon); if(u!==u) return null; const n=x=>x===x?x:null;
+  return {ws:Math.hypot(u,v),wd:(Math.atan2(-u,-v)/D2R+360)%360,g:n(wxgAt(F.g,p.lat,p.lon)),p:n(wxgAt(F.p,p.lat,p.lon)),h:n(wxgAt(F.h,p.lat,p.lon)),hd:n(wxgAt(F.d,p.lat,p.lon,true)),hp:n(wxgAt(F.c,p.lat,p.lon,true))}; }
+/* Xoá giờ đã qua (giữ lại khung ngay trước hiện tại); mọi khung đều qua thì xoá cả gói. Dự báo một điểm đã lưu cũng xoá khi hết hạn. */
+function wxgPurge(now){ now=now||Date.now(); let n=0;
+  if(wxg){ if(wxgEnd()<now){ n=wxg.fr.length; wxg=null; wxgFr.clear(); if(wxv) wxClose(); store.save('wxg',null); }
+    else { while(wxg.t.length>1&&wxg.t[1]<=now){ wxgFr.delete(wxg.t[0]); wxg.t.shift(); wxg.fr.shift(); n++; } if(n){ store.save('wxg',wxg); if(wxv){ wxv.i=Math.max(0,wxv.i-n); wxBar(); redraw(); } } } }
+  const c=store.load('wx'); if(c&&c.h&&c.h.time&&new Date(c.h.time[c.h.time.length-1]).getTime()<now) store.save('wx',null);
+  return n; }
+const wxgSize=()=>wxg?wxg.fr.reduce((a,s)=>a+s.length,0):0;
+const netKind=()=>{ try{ if(NA&&NA.netKind){ const k=NA.netKind(); if(k) return k; } }catch(e){} return navigator.onLine===false?'none':'wifi'; };
+/* Tải bản mới. man=true: người dùng bấm. Trả về 'new' | 'same' | 'err' | 'wait' */
+async function wxgUpdate(man){ const now=Date.now(); if(wxgBusy) return 'wait';
+  if(!man){ if(!set.wxa.auto||now<wxgNext) return 'wait'; if(wxg&&now-wxg.run<11*3600000){ wxgNext=now+600000; return 'wait'; }      // NOAA ra bản mới mỗi 6 giờ, chậm khoảng 5-6 giờ
+    const k=netKind(); if(k==='none'||k==='roam'||(set.wxa.wifi&&k!=='wifi')){ wxgNext=now+60000; return 'wait'; } }
+  wxgBusy=true; wxgErr=''; let res='err'; wxStat();
+  const get=async(u,ms)=>{ const c=new AbortController(), t=setTimeout(()=>c.abort(),ms); try{ const r=await fetch(u,{signal:c.signal,cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.arrayBuffer(); } finally{ clearTimeout(t); } };
+  for(const S0 of WXG_SRC){ try{ const m=JSON.parse(new TextDecoder().decode(await get(S0+'latest.json',20000))), R=m.regions.biendong;
+      if(wxg&&m.run*1000<=wxg.run){ res='same'; if(S0===WXG_SRC[0]) break; else continue; }
+      const G=wxgParse(await get(S0+R.file,180000)); if(G.t[G.t.length-1]<Date.now()){ res='same'; continue; }
+      wxg=G; wxgFr.clear(); store.save('wxg',wxg); wxgPurge(); res='new'; break;
+    }catch(e){ wxgErr=e&&e.name==='AbortError'?'mạng quá chậm':String(e&&e.message||e); } }
+  wxgBusy=false; wxgNext=Date.now()+(res==='err'?300000:1200000);
+  if(res==='new'&&wxv){ wxv.i=wxgNear(wxv.t); wxBar(); redraw(); } wxStat(); return res; }
+async function wxgManual(){ const r=await wxgUpdate(true); toast(r==='new'?'Đã tải dự báo mới':r==='same'?'Đang có bản mới nhất':r==='wait'?'Đang tải…':'Chưa tải được dự báo. Kiểm tra lại mạng'); if($('panel').style.display==='flex'&&$('panel').dataset.t==='Thời tiết biển') showPointWeather(wxPt); }
+const wxgNear=t=>{ let b=0; if(wxg) wxg.t.forEach((x,i)=>{ if(Math.abs(x-t)<Math.abs(wxg.t[b]-t)) b=i; }); return b; };
+const wxT=t=>{ const d=new Date(t); return DOW[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' '+String(d.getHours()).padStart(2,'0')+':00'; };
+const wxOld=()=>wxg?(Date.now()-wxg.run)/3600000:0;
+/* ---- Lớp vẽ trên hải đồ ---- */
+const WXC={wind:{n:'Gió',u:'kn',s:[[0,'#dcecf7'],[5,'#bcdcf2'],[10,'#8fc3ea'],[15,'#5a9fe0'],[20,'#35b58a'],[25,'#7bd143'],[30,'#ffe23b'],[35,'#ff9d2e'],[40,'#f0503c'],[50,'#b5179e'],[65,'#5a189a']]},
+  wave:{n:'Sóng',u:'m',s:[[0,'#dcecf7'],[.5,'#bcdcf2'],[1,'#8fc3ea'],[1.5,'#5a9fe0'],[2,'#35b58a'],[2.5,'#7bd143'],[3,'#ffe23b'],[4,'#ff9d2e'],[5,'#f0503c'],[7,'#b5179e'],[10,'#5a189a']]}, pres:{n:'Khí áp',u:'hPa'}};
+for(const k of ['wind','wave']){ const S0=WXC[k].s, mx=S0[S0.length-1][0], L=new Uint8Array(256*3), rgb=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16));
+  for(let i=0;i<256;i++){ const v=i/255*mx; let j=0; while(j<S0.length-2&&v>S0[j+1][0]) j++; const a=rgb(S0[j][1]), b=rgb(S0[j+1][1]), f=Math.min(1,(v-S0[j][0])/(S0[j+1][0]-S0[j][0])); for(let c=0;c<3;c++) L[i*3+c]=a[c]+(b[c]-a[c])*f; } WXC[k].lut=L; WXC[k].mx=mx; }
+let wxCv=null, wxKey='';
+function drawWx(){ if(!wxv||!wxg) return; const F=wxgFrame(wxv.i); if(!F) return; const lay=wxv.lay, rot=-mapRotDeg*D2R;
+  if(lay!=='pres'){ const a=lay==='wind'?F.sp:F.h, C=WXC[lay], st=Math.max(8,Math.sqrt(W*H/9000)), cw=Math.ceil(W/st)+2, ch=Math.ceil(H/st)+2, key=[lay,wxg.run,wxg.t[wxv.i],S.cx,S.cy,S.zoom,mapRotDeg,W,H].join();
+    if(key!==wxKey){ wxKey=key; if(!wxCv) wxCv=document.createElement('canvas'); wxCv.width=cw; wxCv.height=ch; const c2=wxCv.getContext('2d'), im=c2.createImageData(cw,ch), D=im.data;
+      for(let y=0,o=0;y<ch;y++) for(let x=0;x<cw;x++,o+=4){ const p=s2ll(x*st,y*st), v=wxgAt(a,p.lat,p.lon); if(v===v){ const q=Math.min(255,v/C.mx*255|0)*3; D[o]=C.lut[q]; D[o+1]=C.lut[q+1]; D[o+2]=C.lut[q+2]; D[o+3]=255; } }
+      c2.putImageData(im,0,0); }
+    ctx.save(); ctx.globalAlpha=.58; ctx.imageSmoothingEnabled=true; ctx.drawImage(wxCv,-st/2,-st/2,cw*st,ch*st); ctx.restore(); }
+  else drawIso(F);
+  // ký hiệu gắn theo toạ độ (không trôi khi kéo bản đồ): bước lưới chọn sao cho cách nhau khoảng 46-92 px
+  const pxd=scale()/360; let sd=wxg.d; while(sd*pxd<46) sd*=2; while(sd*pxd>92) sd/=2;
+  const cs=[s2ll(0,0),s2ll(W,0),s2ll(0,H),s2ll(W,H)], la=cs.map(c=>c.lat), lo=cs.map(c=>c.lon), y0=Math.ceil(Math.max(wxg.s,Math.min(...la))/sd)*sd, y1=Math.min(wxg.s+(wxg.ny-1)*wxg.d,Math.max(...la)), x0=Math.ceil(Math.max(wxg.w,Math.min(...lo))/sd)*sd, x1=Math.min(wxg.w+(wxg.nx-1)*wxg.d,Math.max(...lo));
+  ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+  for(let y=y0;y<=y1+1e-9;y+=sd) for(let x=x0;x<=x1+1e-9;x+=sd){ const [sx,sy]=ll2s(y,x); if(sx<-20||sy<-20||sx>W+20||sy>H+20) continue;
+    if(lay==='wave'){ const h=wxgAt(F.h,y,x), d=wxgAt(F.d,y,x,true); if(h!==h||d!==d) continue; waveArrow(sx,sy,(d+180)*D2R+rot,h); }
+    else { const u=wxgAt(F.u,y,x), v=wxgAt(F.v,y,x); if(u!==u) continue; windBarb(sx,sy,Math.atan2(-u,-v)+rot,Math.hypot(u,v),y<0,lay==='pres'); } }
+  ctx.restore();
+  if(wxv.pt){ const [x,y]=ll2s(wxv.pt.lat,wxv.pt.lon); dot(x,y,7,'rgba(255,255,255,.9)','#d50000'); dot(x,y,2,'#d50000'); } }
+/* Lá gió: cán chỉ về phía gió thổi tới; vạch dài 10 kn, vạch ngắn 5 kn, cờ 50 kn */
+function windBarb(x,y,ang,kn,south,soft){ ctx.save(); ctx.translate(x,y); ctx.beginPath(); let n=Math.round(kn/5)*5;
+  if(n<5){ ctx.arc(0,0,3.5,0,7); } else { ctx.rotate(ang); const L=25, m=south?-1:1; ctx.moveTo(0,0); ctx.lineTo(0,-L); let q=-L; if(n===5) q+=5;
+    while(n>=50){ ctx.moveTo(0,q); ctx.lineTo(11*m,q+2); ctx.lineTo(0,q+6); n-=50; q+=8; } while(n>=10){ ctx.moveTo(0,q); ctx.lineTo(11*m,q-4); n-=10; q+=5; } if(n>=5){ ctx.moveTo(0,q); ctx.lineTo(6*m,q-2.2); } }
+  ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=3.6; ctx.stroke(); ctx.strokeStyle=soft?'#5f7885':'#102a3c'; ctx.lineWidth=1.5; ctx.stroke(); ctx.restore(); }
+function waveArrow(x,y,ang,h){ ctx.save(); ctx.translate(x,y); ctx.save(); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(0,11); ctx.lineTo(0,-11); ctx.moveTo(-5,-5); ctx.lineTo(0,-11); ctx.lineTo(5,-5); ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=4; ctx.stroke(); ctx.strokeStyle='#102a3c'; ctx.lineWidth=1.7; ctx.stroke(); ctx.restore();
+  ctx.font='700 11px system-ui,sans-serif'; ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.85)'; const s=h.toFixed(1); ctx.strokeText(s,9,14); ctx.fillStyle='#102a3c'; ctx.fillText(s,9,14); ctx.restore(); }
+/* Đường đẳng áp 2 hPa (marching squares) + tâm cao C / thấp T */
+function drawIso(F){ const G=wxg, nx=G.nx, ny=G.ny; if(!F.iso){ let P=F.p;
+    for(let k=0;k<3;k++){ const Q=new Float32Array(P.length); for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ let t=0,n=0; for(let b=-1;b<=1;b++) for(let a=-1;a<=1;a++){ const x=i+a,y=j+b; if(x<0||y<0||x>=nx||y>=ny) continue; const w=(2-Math.abs(a))*(2-Math.abs(b)); t+=P[y*nx+x]*w; n+=w; } Q[j*nx+i]=t/n; } P=Q; }      // làm mượt: khí áp trên núi được quy về mặt biển nên rất gợn
+    let lo=1e9,hi=0; for(const v of P){ if(v<lo) lo=v; if(v>hi) hi=v; } F.iso=[];
+    for(let c=Math.ceil(lo/2)*2;c<=hi;c+=2){ const sg=[]; for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){ const q=j*nx+i, a=P[q]-c-.001, b=P[q+1]-c-.001, d=P[q+nx]-c-.001, e=P[q+nx+1]-c-.001, pt=[]; 
+          if(a*b<0) pt.push([i+a/(a-b),j]); if(b*e<0) pt.push([i+1,j+b/(b-e)]); if(d*e<0) pt.push([i+d/(d-e),j+1]); if(a*d<0) pt.push([i,j+a/(a-d)]);
+          for(let k=0;k+1<pt.length;k+=2) sg.push([...pt[k],...pt[k+1]]); } F.iso.push([c,sg]); }
+    F.ext=[]; for(let j=4;j<ny-4;j++) for(let i=4;i<nx-4;i++){ const v=P[j*nx+i]; let mx=true,mn=true,s=0; for(let b=-4;b<=4&&(mx||mn);b++) for(let a=-4;a<=4;a++){ if(!a&&!b) continue; const w=P[(j+b)*nx+i+a]; if(w>v||(w===v&&(b<0||(b===0&&a<0)))) mx=false; if(w<v||(w===v&&(b<0||(b===0&&a<0)))) mn=false; s+=w; } if((mx||mn)&&Math.abs(s/80-v)>.7) F.ext.push([i,j,F.p[j*nx+i],mx]); } }
+  const at=(i,j)=>ll2s(G.s+j*G.d,G.w+i*G.d), lab=[]; ctx.save(); ctx.lineCap='round';
+  for(const [c,sg] of F.iso){ ctx.beginPath(); let k=0; for(const s of sg){ const [x1,y1]=at(s[0],s[1]), [x2,y2]=at(s[2],s[3]); if(Math.max(x1,x2)<0||Math.min(x1,x2)>W||Math.max(y1,y2)<0||Math.min(y1,y2)>H) continue; ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+        if(x1>20&&x1<W-40&&y1>90&&y1<H-20&&!lab.some(l=>Math.hypot(l[0]-x1,l[1]-y1)<(l[2]===c?170:46))) lab.push([x1,y1,c]); }
+    ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=c%10?3.4:4.6; ctx.stroke(); ctx.strokeStyle='#1b4f8a'; ctx.lineWidth=c%10?1.4:2.6; ctx.stroke(); }
+  ctx.restore(); for(const [x,y,c] of lab) label(String(c),x-13,y+4,'#1b4f8a');
+  for(const [i,j,v,mx] of F.ext){ const [x,y]=at(i,j); ctx.font='800 24px system-ui,sans-serif'; ctx.lineWidth=5; ctx.strokeStyle='#fff'; const t=mx?'C':'T'; ctx.strokeText(t,x-9,y+8); ctx.fillStyle=mx?'#1565c0':'#c62828'; ctx.fillText(t,x-9,y+8); label(String(Math.round(v)),x-13,y+24,mx?'#1565c0':'#c62828'); } }
+/* ---- Thanh điều khiển ---- */
+function showWxMap(p){ if(!wxg){ toast('Chưa có dự báo trong máy. Cần có mạng để tải lần đầu'); wxgUpdate(true).then(r=>{ if(r==='new'&&$('panel').style.display==='flex'&&$('panel').dataset.t==='Thời tiết biển') showPointWeather(wxPt); }); return; }
+  if(mode) endMode(); logView=null; closePanel(); hidePopup(); const now=Date.now(), z=S.zoom; wxv={lay:set.wxa.lay||'wind',i:wxgNear(now),t:now,pt:p||null,z,play:0}; wxKey='';
+  $('modebar').innerHTML='<div id="wxb"></div>'; $('modebar').style.display='block'; wxBar(true); if(z>7.5) animZoom(W/2,H/2,6); redraw(); }
+function wxClose(){ if(!wxv) return; const z=wxv.z; clearInterval(wxv.play); wxv=null; wxCv=null; wxgFr.clear(); $('modebar').style.display='none'; $('bmob').style.bottom=$('bmob').style.left=''; if(z>7.5&&S.zoom<=7.5&&!mode) animZoom(W/2,H/2,z); redraw(); }
+function wxGo(i){ if(!wxv) return; wxv.i=Math.max(0,Math.min(wxgFrames()-1,i)); wxv.t=wxg.t[wxv.i]; wxBar(); redraw(); }
+function wxPlay(){ if(!wxv) return; if(wxv.play){ clearInterval(wxv.play); wxv.play=0; wxBar(true); return; } wxv.play=setInterval(()=>{ if(wxv) wxGo(wxv.i>=wxgFrames()-1?0:wxv.i+1); },650); wxBar(true); }
+function wxLay(l){ if(!wxv) return; wxv.lay=l; set.wxa.lay=l; saveSet(); wxBar(true); redraw(); }
+function wxVal(){ const F=wxgFrame(wxv.i), p=wxv.pt||fix; if(!p) return 'Chạm vào hải đồ để xem số liệu tại đó'; const d=wxgPoint(F,p), at=wxv.pt?'Tại điểm chọn':'Tại tàu'; if(!d) return at+': ngoài vùng dự báo';
+  return `${at}: gió <b>${Math.round(d.ws)} kn</b> ${dir8(d.wd)}${d.g!=null?', giật '+Math.round(d.g):''}${d.h!=null?` · sóng <b>${d.h.toFixed(1)} m</b> ${dir8(d.hd)}${d.hp!=null?' '+Math.round(d.hp)+'s':''}`:''} · ${Math.round(d.p)} hPa`; }
+function wxBar(full){ if(!wxv||!$('wxb')) return; const t=wxg.t[wxv.i], dh=Math.round((t-Date.now())/3600000), far=t-wxg.run>96*3600000, old=wxOld(), C=WXC[wxv.lay];
+  if(full||!$('wxs')) $('wxb').innerHTML=`<div style="display:flex;gap:8px;align-items:center"><div class="seg3" style="flex:1;margin:0">${Object.entries(WXC).map(([k,c])=>`<button class="${wxv.lay===k?'on':''}" style="padding:8px 2px" onclick="wxLay('${k}')">${c.n}</button>`).join('')}</div><button class="mini" aria-label="Đóng" onclick="wxClose()">${ic('close')}</button></div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-top:8px"><b id="wxt" style="font-size:17px;font-variant-numeric:tabular-nums"></b><span id="wxd" style="font-size:12.5px;color:#a9c4d4"></span></div>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:2px"><button class="mini wxn" aria-label="Lùi 3 giờ" onclick="wxGo(wxv.i-1)">${ic('back')}</button><input id="wxs" type="range" min="0" max="${wxgFrames()-1}" step="1" aria-label="Thời gian dự báo" style="flex:1;min-width:0" oninput="wxGo(+this.value)"><button class="mini wxn" aria-label="Tới 3 giờ" onclick="wxGo(wxv.i+1)">${ic('next')}</button><button class="mini wxn" onclick="wxPlay()">${wxv.play?'Dừng':'Chạy'}</button></div>
+    <div id="wxp" style="font-size:13.5px;line-height:1.4;margin-top:6px"></div>${C.s?`<div class="wxl">${C.s.slice(0,-1).map(([v,c])=>`<span style="background:${c}">${v}</span>`).join('')}<i>${C.u}</i></div>`:'<div class="note" style="padding:5px 0 0">Đường cách nhau 2 hPa. C: áp cao, T: áp thấp</div>'}<div id="wxo" style="font-size:12px;color:#a9c4d4;margin-top:5px"></div>`;
+  $('wxs').max=wxgFrames()-1; $('wxs').value=wxv.i; $('wxt').textContent=wxT(t); $('wxd').textContent=Math.abs(dh)<2?'hiện tại':dh>0?'sau '+(dh<48?dh+' giờ':Math.floor(dh/24)+' ngày'+(dh%24?' '+dh%24+' giờ':'')):''; $('wxp').innerHTML=wxVal();
+  $('wxo').innerHTML=(old>24?`<span style="color:#ffd54a">Dự báo đã cũ ${Math.floor(old/24)} ngày${old%24>=1?' '+Math.floor(old%24)+' giờ':''}</span>`:'Dự báo NOAA lúc '+wxT(wxg.run))+(far?' · <span style="color:#ffd54a">ngày xa, độ tin cậy thấp</span>':'');
+  // MOB luôn phải bấm được: nằm ngay trên thanh này; màn hình thấp (xoay ngang) thì nằm bên phải thanh
+  const br=$('modebar').getBoundingClientRect(), side=br.top<300, mb=$('bmob').style; mb.display=''; mb.bottom=side?'28px':(H-br.top+10)+'px'; mb.left=side?(br.right+10)+'px':''; }
+/* ---- Thẻ trong mục Thời tiết ---- */
+let wxPt=null;
+function wxCard(){ let s; if(wxgBusy) s='Đang tải dự báo mới…'; else if(!wxg) s=wxgErr?'Chưa tải được, app sẽ tự thử lại khi có mạng':'Chưa có dự báo trong máy'; else { const o=wxOld(); s=(o>24?`<span style="color:#ffd54a">Dự báo cũ ${Math.floor(o/24)} ngày${o%24>=1?' '+Math.floor(o%24)+' giờ':''}.</span> `:'')+`Xem được không cần mạng tới ${wxT(wxgEnd())}`; }
+  return `<div class="card-grp"><div class="cg-row"><div class="lbl">Bản đồ gió, sóng, khí áp<small>${s}</small></div></div></div><div class="grid"><button class="b p" onclick="showWxMap()">${ic('wind')}Xem trên hải đồ</button><button class="b" ${wxgBusy?'disabled':''} onclick="wxgManual()">${ic('down')}Tải bản mới</button></div>`; }
+function wxStat(){ const e=$('wxcard'); if(e) e.innerHTML=wxCard(); }
+function wxOpts(){ const mb=wxgSize()*.75/1048576; return `<div class="mgl" style="margin-top:16px">Tải dự báo</div><div class="card-grp"><div class="cg-row"><div class="lbl">Tự tải khi có mạng<small>Khoảng 1 MB mỗi lần, tối đa 4 lần một ngày</small></div>${tgHtml(set.wxa.auto,'set.wxa.auto=this.checked;saveSet();wxgNext=0;wxgUpdate()')}</div>
+  ${PC?'':`<div class="cg-row"><div class="lbl">Chỉ tải qua Wi‑Fi</div>${tgHtml(set.wxa.wifi,'set.wxa.wifi=this.checked;saveSet();wxgNext=0;wxgUpdate()')}</div>`}
+  ${wxg?`<div class="cg-row"><div class="lbl">Đang chiếm ${mb.toFixed(1).replace('.',',')} MB<small>Giờ đã qua tự xoá, hết 7 ngày xoá cả gói</small></div><button class="mini" onclick="wxgDrop()">Xoá</button></div>`:''}</div>`; }
+function wxgDrop(){ confirmBox('Xoá dự báo đã lưu trong máy? Khi có mạng app sẽ tải lại nếu đang bật tự tải.',()=>{ wxg=null; wxgFr.clear(); store.save('wxg',null); wxgNext=Date.now()+1800000; showPointWeather(wxPt); },'Xoá'); }
+try{ wxg=store.load('wxg'); if(wxg&&!(wxg.fr&&wxg.t&&wxg.fr.length===wxg.t.length&&wxg.fr.length)) wxg=null; }catch(e){ wxg=null; }
+setInterval(()=>{ wxgPurge(); if(wxv) wxBar(); },300000);
+setInterval(()=>{ wxgUpdate(); },60000);
+window.addEventListener('online',()=>{ wxgNext=0; wxgUpdate(); }); window.addEventListener('resize',()=>{ if(wxv) setTimeout(wxBar,60); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ wxgPurge(); wxgUpdate(); } });
+
+const wxOff=()=>{ if(wxv){ wxv.z=S.zoom; wxClose(); } };
 /* ================= Thủy triều (Open-Meteo Marine: sea_level_height_msl) ================= */
 let tideData=null;
 function tideExtrema(ts,vs){ const out=[];
@@ -2052,17 +2202,20 @@ function openAutoTide(){ if(tideAuto&&!tideAuto.none){ tideData=tideAuto; render
 function setTideBox(v){ set.tideBox=v; saveSet(); if(v) autoTide(true); updTideBox(); }
 setInterval(()=>{ updTideBox(); autoTide(); },60000);
 window.addEventListener('online',()=>{ tideTry=0; autoTide(); });
-function wxRender(p,H1,M,t0,off){ const now=Date.now(); let rows='', day='';
+function wxRender(p,H1,M,t0,off,pack){ const now=Date.now(); let rows='', day='';
   const lv=(v,a,b)=>v>=b?' style="color:#ff8a80;font-weight:700"':(v>=a?' style="color:#ffd54a;font-weight:700"':'');       // vàng: gió mạnh cấp 6+ / sóng 2 m; đỏ: cấp 8+ / sóng 4 m
-  for(let i=0;i<H1.time.length;i+=3){ const t=new Date(H1.time[i]); if(t.getTime()<now-3*3600000) continue; const wv=M&&M.wave_height&&M.wave_height[i]!=null, w=H1.wind_speed_10m[i], g=H1.wind_gusts_10m[i], dk=t.getDate();
+  for(let i=0;i<H1.time.length;i+=pack?1:3){ const t=new Date(H1.time[i]); if(t.getTime()<now-3*3600000) continue; const wv=M&&M.wave_height&&M.wave_height[i]!=null, w=H1.wind_speed_10m[i], g=H1.wind_gusts_10m[i], dk=t.getDate();
     if(w==null) continue; if(dk!==day){ day=dk; rows+=`<tr><td colspan="4" style="color:#8fc4e6;padding-top:10px">${DOW[t.getDay()]} ${dk}/${t.getMonth()+1}</td></tr>`; }
-    rows+=`<tr><td>${String(t.getHours()).padStart(2,'0')}:00</td><td><span${lv(w,22,34)}>${Math.round(w)}</span> ${dir8(H1.wind_direction_10m[i])}</td><td><span${lv(g,28,41)}>${g!=null?Math.round(g):'–'}</span></td><td>${wv?`<span${lv(M.wave_height[i],2,4)}>${M.wave_height[i].toFixed(1)}</span> ${dir8(M.wave_direction[i])}${M.wave_period[i]!=null?' '+Math.round(M.wave_period[i])+'s':''}`:'–'}</td></tr>`; }
-  openPanel('Thời tiết biển',`${off?`<p style="color:#ffd54a;margin:4px 0">Không có mạng. Đây là dự báo đã tải lúc ${hhmm(t0)} ngày ${new Date(t0).getDate()}/${new Date(t0).getMonth()+1}.</p>`:''}<p class="note" style="font-size:13px;padding:2px 0">${fmtPos(p)}</p>
+    rows+=`<tr><td>${String(t.getHours()).padStart(2,'0')}:00</td><td><span${lv(w,22,34)}>${Math.round(w)}</span> ${dir8(H1.wind_direction_10m[i])}</td><td><span${lv(g,28,41)}>${g!=null?Math.round(g):'–'}</span></td><td>${wv?`<span${lv(M.wave_height[i],2,4)}>${M.wave_height[i].toFixed(1)}</span> ${M.wave_direction[i]!=null?dir8(M.wave_direction[i]):''}${M.wave_period[i]!=null?' '+Math.round(M.wave_period[i])+'s':''}`:'–'}</td></tr>`; }
+  openPanel('Thời tiết biển',`<div id="wxcard">${wxCard()}</div>${off?`<p style="color:#ffd54a;margin:4px 0">Không có mạng. Đây là dự báo đã tải lúc ${hhmm(t0)} ngày ${new Date(t0).getDate()}/${new Date(t0).getMonth()+1}.</p>`:''}<p class="note" style="font-size:13px;padding:2px 0">${fmtPos(p)}</p>
   <table class="w" style="font-size:15px"><tr><th>Giờ</th><th>Gió (kn)</th><th>Giật</th><th>Sóng (m)</th></tr>${rows||'<tr><td colspan="4">Dự báo đã tải quá cũ.</td></tr>'}</table>
-  <div class="grid"><button class="b" onclick="showPointWeather(fix)">Tại tàu</button><button class="b" onclick="showPointWeather(s2ll(W/2,H/2))">Tại giữa màn hình</button></div>${wxLinks()}
-  <p class="note">Nguồn: Open-Meteo. Chỉ để tham khảo, luôn theo dõi bản tin dự báo chính thức và tin bão.</p>`); }
+  <div class="grid"><button class="b" onclick="showPointWeather(fix)">Tại tàu</button><button class="b" onclick="showPointWeather(s2ll(W/2,H/2))">Tại giữa màn hình</button></div>${wxOpts()}${wxLinks()}
+  <p class="note">${pack?'Nguồn: NOAA GFS, GFS-Wave, lượt '+wxT(t0)+', ô lưới khoảng 55 km nên không thấy hết gió, sóng sát bờ và dông. Dấu – là không có số liệu sóng.':'Nguồn: Open-Meteo.'} Chỉ để tham khảo, luôn theo dõi bản tin dự báo chính thức và tin bão.</p>`); }
 async function showPointWeather(p){ p=p||fix||s2ll(W/2,H/2);
-  openPanel('Thời tiết biển','<p>Đang tải dự báo…</p>');
+  wxPt=p;
+  if(!(wxg&&wxgIn(p))) openPanel('Thời tiết biển','<p>Đang tải dự báo…</p>');
+  if(!wxg) await wxgUpdate(true);
+  if(wxg&&wxgIn(p)) return wxFromPack(p);
   try{ const q=`latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&timezone=auto&forecast_days=5`;
     const [a,b]=await Promise.all([
       fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`).then(r=>r.json()),
@@ -2071,7 +2224,10 @@ async function showPointWeather(p){ p=p||fix||s2ll(W/2,H/2);
     if($('panel').dataset.t==='Thời tiết biển'&&$('panel').style.display==='flex') wxRender(p,H1,M,t,false);
   }catch(e){ const c=store.load('wx');
     if(c&&c.h&&Date.now()-c.t<5*86400000) wxRender(c.p,c.h,c.m,c.t,true);
-    else openPanel('Thời tiết biển','<p>Không tải được dự báo. Cần có mạng; sau lần tải đầu, app giữ lại để xem khi mất mạng.</p>'+wxLinks()); } }
+    else openPanel('Thời tiết biển','<div id="wxcard">'+wxCard()+'</div><p>Không tải được dự báo. Cần có mạng; sau lần tải đầu, app giữ lại để xem khi mất mạng.</p>'+wxOpts()+wxLinks()); } }
+/* Bảng dự báo một điểm lấy từ gói đã lưu, không cần mạng */
+function wxFromPack(p){ const T=wxg.t.slice(), D=T.map((_,i)=>wxgPoint(wxgFrame(i),p)), c=k=>D.map(d=>d?d[k]:null);
+  wxRender(p,{time:T,wind_speed_10m:c('ws'),wind_direction_10m:c('wd'),wind_gusts_10m:c('g')},{wave_height:c('h'),wave_direction:c('hd'),wave_period:c('hp')},wxg.run,false,true); if(!wxv) wxgFr.clear(); }
 
 /* ================= AIS ================= */
 const aisFrag={};
@@ -2618,7 +2774,7 @@ function showInfo(){ openPanel('Thông tin',`<div class="info"><p style="font-si
   <p onclick="showLicense()" style="cursor:pointer">Bản quyền: <b>${licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'chưa kích hoạt'}</b> ›</p>
   <p>Chuyên cung cấp:<br>• Phần mềm hàng hải<br>• Máy tính bảng, iPad đi biển<br>• AIS Pilot Plug Wi‑Fi và thiết bị AIS<br>• Lắp đặt, hướng dẫn sử dụng…</p>
   <div class="grid"><button class="b p" onclick="openUrl('tel:0586568569')">Gọi điện</button><button class="b p" onclick="openUrl('https://zalo.me/0586568569')">Nhắn Zalo</button></div>
-  <p class="note">Dữ liệu bản đồ: © OpenStreetMap, OpenSeaMap. Thời tiết: PassageWeather.com, Open-Meteo.<br>Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức, thiết bị hàng hải và việc quan sát của người đi biển.</p></div>`,showSettings); }
+  <p class="note">Dữ liệu bản đồ: © OpenStreetMap, OpenSeaMap. Thời tiết: NOAA (GFS, GFS-Wave), Open-Meteo, PassageWeather.com.<br>Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức, thiết bị hàng hải và việc quan sát của người đi biển.</p></div>`,showSettings); }
 
 
 /* ================= Bản quyền =================
@@ -2798,6 +2954,7 @@ window.addEventListener('online',fetchNotices);
 if(anchor) redraw();
 renderAlarms(); updMob();
 if(logPurge()) store.save('log',logs);
+wxgPurge(); setTimeout(()=>wxgUpdate(),4000);
 { const nv=store.load('nav');      // app bị tắt giữa chừng: hỏi để chạy tiếp tuyến, không tự ý lái
   if(nv&&nv.pts&&nv.pts.length&&Date.now()-nv.t<12*3600000) setTimeout(()=>{ if(nav||$('modal').style.display==='flex') return;
     actSheet('Tiếp tục dẫn đường?',esc(nv.name)+' · đang tới điểm '+(nv.idx+1)+'/'+nv.pts.length+' lúc '+hhmm(nv.t),[['go','Tiếp tục',()=>{ startNav(nv.name,nv.pts,nv.idx); if(nv.from){ nav.from=nv.from; saveNav(); updNav(); } }],['stop','Không, kết thúc tuyến',()=>saveNav(),'r']]); },1800); }

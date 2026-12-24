@@ -1,0 +1,47 @@
+name: Du bao gio, song (NOAA)
+# Tự chạy 4 lần mỗi ngày sau khi NOAA ra dự báo mới, thêm 4 lần dự phòng (nếu đã có bản mới thì bỏ qua ngay).
+# Kết quả nằm ở nhánh "weather" (luôn chỉ 1 commit, giữ 3 bản gần nhất) nên kho mã không phình ra.
+on:
+  schedule:
+    - cron: '40 5,11,17,23 * * *'
+    - cron: '35 1,7,13,19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: weather
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q eccodes==2.42.0 numpy==2.2.6 || pip install -q eccodes numpy
+      - name: Lay ban dang co
+        run: |
+          mkdir -p site
+          if git fetch -q --depth=1 origin weather 2>/dev/null; then git archive FETCH_HEAD | tar x -C site; fi
+          ls -la site
+      - name: Tai va nen
+        run: python3 weather/build.py site
+      - name: Dang len nhanh weather
+        if: ${{ hashFiles('site/.new') != '' }}
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f .new
+          git init -q -b weather
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Du bao $(python3 -c "import json,time;print(time.strftime('%d/%m/%Y %HZ',time.gmtime(json.load(open('latest.json'))['run'])))")"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" weather
+      - name: Giu lich tu chay (GitHub tat lich sau 60 ngay kho khong co thay doi)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/weather.yml/enable" || true

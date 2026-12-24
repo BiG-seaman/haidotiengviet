@@ -11,8 +11,8 @@ android {
         applicationId(project.findProperty('appId') ?: 'vn.haido.mo')
         minSdk 24
         targetSdk((project.findProperty('playSdk') ?: '36') as int)
-        versionCode((project.findProperty('vCode') ?: '35') as int)
-        versionName '1.34'
+        versionCode((project.findProperty('vCode') ?: '36') as int)
+        versionName '1.35'
         // true = bản CH Play (dùng thử 15 ngày + gói năm Google Play Billing thay cho mã bản quyền)
         buildConfigField 'boolean', 'PLAY', ((project.findProperty('play') ?: 'false') == 'true').toString()
     }

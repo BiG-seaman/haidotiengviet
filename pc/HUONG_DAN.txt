@@ -39,6 +39,11 @@ NHẬT KÝ CHUYẾN ĐI (Chức năng > Nhật ký)
 - Chọn giữ 7, 30 hoặc 365 ngày. Quá hạn tự xoá và không lấy lại được.
 - Xuất báo cáo: tệp Excel, hoặc mở trong trình duyệt để in / lưu PDF.
 
+BẢN ĐỒ GIÓ, SÓNG KHÔNG CẦN MẠNG (Chức năng > Thời tiết > Xem trên hải đồ)
+- Có mạng là chương trình tự tải dự báo 7 ngày của NOAA cho Biển Đông (khoảng 1 MB mỗi lần).
+- Chọn Gió, Sóng hoặc Khí áp, kéo thanh thời gian, bấm vào chỗ nào xem số liệu chỗ đó.
+- Giờ đã qua tự xoá, hết 7 ngày xoá cả gói.
+
 PHÍM TẮT
 - Lăn chuột: phóng to/thu nhỏ. Kéo chuột: di chuyển bản đồ. Nhấn giữ chuột trái: menu tại điểm đó.
 - Phím + / - : phóng to / thu nhỏ.  Phím F: bám theo tàu.  Phím Esc: đóng bảng đang mở.
