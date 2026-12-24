@@ -128,6 +128,25 @@ async function updFor(env, plat, ver, id) {
   return { ver: d.ver, url: d.url, note: a.note, msg: "Đã có phiên bản mới " + d.ver + " (máy đang dùng " + ver + ")" + (a.note ? ": " + a.note : "") };
 }
 
+// ---- Một điện thoại = một ID, dù cài lại app ----
+// ID máy Android tính từ ANDROID_ID, mà mã này đổi khi app được ký bằng khoá khác (bản cũ / bản CH Play / bản APK).
+// App từ 1.37 gửi thêm hw = băm của mã phần cứng (không đổi khi cài lại). h:<hw> = { id, ids } nhớ ID đang dùng của máy đó.
+// ID nào còn bản quyền thì được giữ; không ID nào còn thì giữ ID đầu tiên (cài lại không được dùng thử lại từ đầu).
+const HW_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/, HW_MAX = 20;
+async function sameDevice(env, id, hw, now) {
+  if (id[0] !== "A" || !HW_RE.test(String(hw || ""))) return id;
+  const m = await env.LIC.get("h:" + hw, "json");
+  if (!m || !validId(m.id)) { await env.LIC.put("h:" + hw, JSON.stringify({ id, ids: [id], at: now })); return id; }
+  if (m.id === id) return id;
+  const ids = Array.isArray(m.ids) ? [...m.ids] : [m.id];
+  if (!ids.includes(id)) { if (ids.length >= HW_MAX) return id; ids.push(id); }   // quá nhiều ID chung một mã phần cứng: máy nhái trùng mã, không gộp nữa
+  const [a, b] = await Promise.all([env.LIC.get("l:" + m.id, "json"), env.LIC.get("l:" + id, "json")]);
+  const left = l => l && !l.movedTo && l.exp > now ? l.exp : 0;
+  const use = left(b) > left(a) || (!left(a) && a && a.movedTo === id) ? id : m.id;
+  if (use !== m.id || ids.length !== (m.ids || []).length) await env.LIC.put("h:" + hw, JSON.stringify({ id: use, ids, at: now }));
+  return use;
+}
+
 // hạn dùng thử của một máy (nếu đã bị End thì hết hạn ngay tại lúc End)
 const trialExp = t => t.ended ? Math.min(t.ended, t.first + trialDays(t.plat) * 86400000) : t.first + trialDays(t.plat) * 86400000;
 
@@ -282,14 +301,14 @@ async function api(req, env, path) {
   const ip = req.headers.get("CF-Connecting-IP") || "?";
 
   if (path === "/trial") {
-    const id = body.id;
-    if (!validId(id)) return json({ error: "ID máy không hợp lệ" }, 400);
+    if (!validId(body.id)) return json({ error: "ID máy không hợp lệ" }, 400);
+    const id = await sameDevice(env, body.id, body.hw, now);   // có thể khác body.id khi app vừa được cài lại → app nhận ID này
     const plat = String(body.plat || "").slice(0, 20), ver = String(body.ver || "").slice(0, 10);
     const upd = await updFor(env, plat, ver, id);
     const paid = await bestLicense(env, id, now);
-    if (paid) return json({ ...paid, upd });
+    if (paid) return json({ ...paid, id, upd });
     const moved = await movedInfo(env, id);
-    if (moved) return json({ ...moved, now, upd });
+    if (moved) return json({ ...moved, id, now, upd });
     let t = await env.LIC.get("t:" + id, "json");
     if (!t) { t = { first: now, plat, ver, ip }; await env.LIC.put("t:" + id, JSON.stringify(t)); }
     else if ((ver && ver !== t.ver) || (plat && !t.plat)) {   // chỉ ghi khi đổi phiên bản (tiết kiệm lượt ghi KV)
@@ -298,7 +317,7 @@ async function api(req, env, path) {
     }
     const exp = trialExp(t);
     const l = await env.LIC.get("l:" + id, "json");
-    return json({ code: await issue(env, id, 1, exp), type: "trial", exp, now, first: t.first, ended: !!t.ended, expiredPaid: l ? l.exp : null, upd });
+    return json({ code: await issue(env, id, 1, exp), type: "trial", id, exp, now, first: t.first, ended: !!t.ended, expiredPaid: l ? l.exp : null, upd });
   }
 
   if (path === "/redeem") {

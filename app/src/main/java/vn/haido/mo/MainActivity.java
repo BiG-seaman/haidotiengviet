@@ -1085,10 +1085,29 @@ public class MainActivity extends Activity implements LocationListener {
             return a.toString();
         }
 
-        // ID máy cho bản quyền: ANDROID_ID cố định theo máy + khoá ký app (cài lại app vẫn giữ nguyên)
+        // ID máy cho bản quyền: ANDROID_ID cố định theo máy + khoá ký app. Đổi khoá ký (bản cũ, bản CH Play, bản APK) là ra ID khác, nên có thêm hwId() bên dưới
         @JavascriptInterface public String deviceId() {
             String a = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
             return (a == null ? "" : a) + "|" + android.os.Build.MANUFACTURER + "|" + android.os.Build.MODEL;
+        }
+
+        /** Mã phần cứng (Widevine): không đổi khi gỡ rồi cài lại hay đổi khoá ký. Chỉ dùng cho bản quyền, app băm trước khi gửi. Rỗng = máy không có. */
+        @JavascriptInterface public String hwId() {
+            if (BuildConfig.PLAY) return "";
+            android.media.MediaDrm d = null;
+            try {
+                d = new android.media.MediaDrm(new java.util.UUID(0xEDEF8BA979D64ACEL, 0xA3C827DCD51D21EDL));
+                byte[] b = d.getPropertyByteArray(android.media.MediaDrm.PROPERTY_DEVICE_UNIQUE_ID);
+                boolean same = true;      // mã toàn một giá trị (0000…, FFFF…) là mã giả, nhiều máy trùng nhau
+                for (byte x : b) same &= x == b[0];
+                if (b.length < 8 || same) return "";
+                StringBuilder s = new StringBuilder();
+                for (byte x : b) s.append(String.format("%02x", x));
+                return s + "|" + android.os.Build.MANUFACTURER + "|" + android.os.Build.MODEL;
+            } catch (Throwable e) { return "";
+            } finally {
+                try { if (d != null) { if (android.os.Build.VERSION.SDK_INT >= 28) d.close(); else d.release(); } } catch (Throwable ignored) { }
+            }
         }
 
         @JavascriptInterface public void pickMbtiles() { ui.post(() -> pick(REQ_MBT)); }

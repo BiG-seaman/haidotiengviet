@@ -570,7 +570,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.36';
+const APP_VER='1.37';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -2862,6 +2862,15 @@ async function machineId(){ let raw=null;
   if(!raw){ try{ raw=localStorage.getItem('hd_rid'); if(!raw){ raw=uid()+uid()+uid(); localStorage.setItem('hd_rid',raw); } }catch(e){ raw='x'; } }
   const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('HDVN-ID|'+raw)));
   return (PC?'W':'A')+b32e(h).slice(0,11); }
+/* Cài lại app có thể ra ID khác (Android đổi mã khi app ký khoá khác). Máy chủ nhận ra điện thoại qua mã phần cứng đã băm và trả lại ID cũ;
+   app ghi lại trong 'licid' và dùng luôn, kể cả khi mất mạng. Chỉ dùng ID đã ghi khi đúng là máy này (dữ liệu chép sang máy khác không tính). */
+let licHw='', licRaw='';
+async function licOwnId(){ licRaw=await machineId(); licHw='';
+  try{ const h=NA&&NA.hwId?NA.hwId():''; if(h) licHw=b32e(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('HDVN-HW|'+h)))).slice(0,26); }catch(e){}
+  const s=store.load('licid'); return s&&/^[AW][0-9A-Z]{11}$/.test(s.id||'')&&((licHw&&s.hw===licHw)||s.raw===licRaw)?s.id:licRaw; }
+async function licAdopt(id){ if(!/^[AW][0-9A-Z]{11}$/.test(id||'')) return; const s=store.load('licid')||{}; if(s.id!==id||s.hw!==licHw||s.raw!==licRaw) store.save('licid',{id,hw:licHw,raw:licRaw});
+  if(id===licSt.id) return; licSt.id=id; const L=$('lock'); if(L.style.display==='flex') L.style.display='none';      // vẽ lại màn hình khoá với ID đúng
+  if($('panel').style.display==='flex'&&$('panel').dataset.t==='Bản quyền') setTimeout(showLicense,0); }
 let licKey=null;
 async function licVerify(code,id){ const c=cleanCode(code); if(c.length<110||!LIC_PUB) return null; const b=b32d(c); if(!b||b.length<70||b[0]!==1) return null;
   try{ licKey=licKey||await crypto.subtle.importKey('jwk',LIC_PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
@@ -2879,7 +2888,8 @@ async function licPost(path,body){ const r=await fetch(LIC_URL+path,{method:'POS
   const j=await r.json().catch(()=>({error:'Máy chủ trả lời lỗi'})); if(j.now){ lic.seen=j.now; store.save('lic',lic); } return j; }   // j.now: giờ chuẩn từ máy chủ
 let licSyncT=0;
 async function licSync(manual){ if(!licSt.id||!LIC_URL.startsWith('http')) return; licSyncT=Date.now();
-  try{ const had=licSt.ok, j=await licPost('/trial',{id:licSt.id,plat:PC?'windows':'android',ver:APP_VER});
+  try{ const had=licSt.ok, j=await licPost('/trial',{id:licSt.id,hw:licHw||undefined,plat:PC?'windows':'android',ver:APP_VER});
+    if(j.id) await licAdopt(j.id);
     if(j.revoked){ delete lic.code; lic.revoked=j.error||'Bản quyền đã được chuyển sang máy khác.'; store.save('lic',lic); await licEval(); lockMsg(lic.revoked); return 'revoked'; }   // bản quyền đã chuyển sang máy khác
     if(j.error){ if(manual) lockMsg(j.error); return 'error'; }
     if(lic.revoked){ delete lic.revoked; store.save('lic',lic); }
@@ -2939,7 +2949,7 @@ function showLicense(){ const left=licSt.exp-licNow();
    <input id="lcode2" placeholder="HD-XXXX-XXXX-XX" style="width:100%;box-sizing:border-box;text-transform:uppercase;font-size:17px;padding:12px;border-radius:10px;border:1px solid #2f5672;background:#0a1a27;color:#fff" autocomplete="off" onkeydown="if(event.key==='Enter')licEnter(this.value)">
    <div id="licmsg2" style="color:#ffd54a;min-height:20px;margin:6px 0"></div>
    <div class="grid"><button class="b p" style="grid-column:span 2" onclick="licEnter($('lcode2').value)">Kích hoạt</button></div><div class="grid"><button class="b" style="grid-column:span 2" onclick="licCheck(this).then(()=>{ const m=$('licmsg2')&&$('licmsg2').textContent; showLicense(); if(m&&$('licmsg2')) $('licmsg2').textContent=m; })">Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>${contactBtns()}</div>`,showSettings); payMount($('payqrLic')); }
-async function licInit(){ try{ licSt.id=await machineId(); }catch(e){ licSt.id='A00000000000'; }
+async function licInit(){ try{ licSt.id=await licOwnId(); }catch(e){ licSt.id='A00000000000'; }
   await licEval();
   licSync(false);   // mỗi lần mở app: ID còn hạn trên máy chủ tự đồng bộ bản quyền về
   licWarn(); }
