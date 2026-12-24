@@ -33,6 +33,11 @@ GPS, AIS VÀ THIẾT BỊ NGOẠI VI (Chức năng > Cài đặt > Kết nối t
 - Cài đặt AIS (trong mục Tàu AIS): MMSI tàu mình, vòng cự ly, độ dài vectơ dự đoán, thời gian
   đánh dấu/xoá tàu mất tín hiệu, chỉ cảnh báo va trong phạm vi, bỏ qua tàu neo.
 
+TÌM TÀU, LỌC VÀ MÀU TÀU AIS (Chức năng > Cài đặt > Tàu AIS)
+- Tìm tàu: gõ vài chữ của tên, vài số của MMSI hoặc hô hiệu (chỉ trong các tàu AIS đang bắt được sóng).
+- Lọc hiển thị: tắt bớt loại tàu, ví dụ tàu cá. Tàu đang ẩn vẫn được canh đâm va, có nguy cơ là tự hiện lại.
+- Màu mục tiêu: chọn màu cho từng loại tàu.
+
 NHẬT KÝ CHUYẾN ĐI (Chức năng > Nhật ký)
 - Tự ghi khi tàu chạy từ 1 kn: giờ đi, giờ đến, quãng đường, giờ chạy, dầu, vị trí, sự kiện.
 - Nhập mức tiêu thụ dầu (lít/giờ) một lần để tính dầu. Nhập số lít thực tế khi đổ dầu để báo cáo chính xác.
