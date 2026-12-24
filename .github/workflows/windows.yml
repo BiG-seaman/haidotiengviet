@@ -44,3 +44,41 @@ jobs:
           name: HaiDoVN-Windows
           path: dist/HaiDoVN
           retention-days: 30
+      - name: Tao bo cai
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path app/src/main/assets/index.html -Pattern "APP_VER='([\d.]+)'").Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          New-Item -ItemType Directory -Force dist\webview2 | Out-Null
+          $wv = "dist\webview2\MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $wv
+          $sig = Get-AuthenticodeSignature $wv
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "WebView2: chu ky khong hop le" }
+          & $iscc "/DAppVer=$ver" pc\installer\HaiDoVN.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem dist\HaiDoVN-Setup-*.exe | Format-Table Name, Length
+      - name: Cai thu, tu kiem tra, cai de, go cai dat
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist\HaiDoVN-Setup-*.exe)[0].FullName
+          $app = "$env:LOCALAPPDATA\Programs\HaiDoVN"
+          foreach ($i in 1,2) {
+            $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "cai lan $i loi $($p.ExitCode)" }
+          }
+          if (!(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Hải đồ VN.lnk")) { throw "thieu bieu tuong" }
+          $env:HAIDOVN_HOME = "$env:RUNNER_TEMP\hdtest2"
+          $p = Start-Process "$app\HaiDoVN.exe" -ArgumentList '--selftest' -Wait -PassThru
+          Get-Content "$env:RUNNER_TEMP\hdtest2\selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "tu kiem tra loi" }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 5
+          if (Test-Path "$app\HaiDoVN.exe") { throw "go cai dat khong sach" }
+          "Bo cai: OK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HaiDoVN-Setup
+          path: dist/HaiDoVN-Setup-*.exe
+          retention-days: 30
+          compression-level: 0

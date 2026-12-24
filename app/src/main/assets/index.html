@@ -167,7 +167,7 @@ label.sw input{width:22px;height:22px}
 #lock .msg{min-height:20px;color:#ffd54a;margin:8px 0}
 #dlbox{position:absolute;left:10px;right:74px;max-width:340px;top:120px;background:rgba(8,28,44,.95);border-radius:12px;padding:10px 12px;display:none;gap:10px;align-items:center;z-index:8;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 #toast button{border:0;background:none;color:#7dc4f0;font-size:15px;font-weight:700;padding:6px 4px 6px 14px}
-#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;background:rgba(0,0,0,.85);padding:9px 16px;border-radius:20px;display:none;z-index:30;max-width:86%;text-align:center}
+#toast{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;background:rgba(0,0,0,.85);padding:9px 16px;border-radius:20px;display:none;z-index:30;width:max-content;max-width:86%;box-sizing:border-box;text-align:center}
 table.w{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 table.w td,table.w th{padding:6px 4px;border-bottom:1px solid #1d3d52;text-align:right}
 table.w th{color:#8fb3c9;font-weight:500}
@@ -285,7 +285,7 @@ p.note{margin:4px 0}
 <div id="popup"></div>
 <div id="panel"></div>
 <div id="modal"></div>
-<div id="lock"><div class="card"><h2>🔑 Hải đồ VN</h2><p id="lockmsg">Đang kiểm tra bản quyền…</p></div></div>
+<div id="lock"><div class="card"><h2>Hải đồ VN</h2><p id="lockmsg">Đang kiểm tra bản quyền…</p></div></div>
 <div id="dlbox"></div>
 <div id="toast"></div>
 <script>/* Ban CH Play – dung thu 15 ngay, sau do dang ky goi nam qua Google Play.
@@ -318,7 +318,7 @@ p.note{margin:4px 0}
     if (document.getElementById('playgate')) return;
     document.head.appendChild(css);
     var d = document.createElement('div'); d.id = 'playgate';
-    d.innerHTML = '<div class="pg"><h2>⏳ Hết thời gian dùng thử</h2>' +
+    d.innerHTML = '<div class="pg"><h2>Hết thời gian dùng thử</h2>' +
       '<p>Bạn đã dùng thử <b>' + name() + '</b> miễn phí ' + (st.trialDays || 15) + ' ngày.</p>' +
       '<p>Đăng ký <b>gói năm</b> qua Google Play để tiếp tục sử dụng đầy đủ tính năng.</p>' +
       '<p id="pgprice"></p><div class="msg" id="pgmsg"></div>' +
@@ -356,22 +356,22 @@ p.note{margin:4px 0}
   'use strict';
   var T = {
     vi: {
-      buy: '💳 Mua bản quyền bằng mã QR', year: '/ năm', title: '💳 Thanh toán bản quyền 1 năm',
+      buy: 'Mua bản quyền bằng mã QR', year: '/ năm', title: 'Thanh toán bản quyền 1 năm',
       scan: 'Mở app ngân hàng ▸ Quét mã QR (hoặc chuyển khoản theo thông tin dưới). Giữ nguyên số tiền và nội dung chuyển khoản.',
       app: 'Ứng dụng', id: 'ID máy', bank: 'Ngân hàng', acct: 'Số tài khoản', owner: 'Chủ tài khoản', amount: 'Số tiền', content: 'Nội dung',
-      copy: 'Chép', copied: 'Đã chép', wait: '⏳ Đang chờ thanh toán… phần mềm tự kích hoạt khi nhận được tiền (thường dưới 1 phút).',
-      paid: '✅ Đã nhận tiền – đang kích hoạt…', done: '✅ Đã kích hoạt bản quyền', close: 'Đóng', loading: 'Đang tạo mã QR…',
+      copy: 'Chép', copied: 'Đã chép', wait: 'Đang chờ thanh toán… phần mềm tự kích hoạt khi nhận được tiền (thường dưới 1 phút).',
+      paid: 'Đã nhận tiền – đang kích hoạt…', done: 'Đã kích hoạt bản quyền', close: 'Đóng', loading: 'Đang tạo mã QR…',
       noNet: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', retry: '↻ Thử lại',
       phone: 'Máy này không có mạng? Mở link sau trên điện thoại, quét QR trả tiền, rồi chép mã dài hiện ra dán vào ô "Nhập mã kích hoạt":',
       slow: 'Chưa thấy tiền về. Nếu đã chuyển khoản, bấm "Kiểm tra lại" hoặc liên hệ người bán kèm ID máy.', check: '↻ Kiểm tra lại',
       fail: 'Đã nhận tiền nhưng chưa kích hoạt được. Vui lòng liên hệ người bán kèm ID máy.'
     },
     en: {
-      buy: '💳 Buy licence by bank QR', year: '/ year', title: '💳 Pay for a 1-year licence',
+      buy: 'Buy licence by bank QR', year: '/ year', title: 'Pay for a 1-year licence',
       scan: 'Open your banking app ▸ Scan the QR (or transfer using the details below). Keep the amount and transfer note unchanged.',
       app: 'App', id: 'Machine ID', bank: 'Bank', acct: 'Account no.', owner: 'Account name', amount: 'Amount', content: 'Transfer note',
-      copy: 'Copy', copied: 'Copied', wait: '⏳ Waiting for payment… the software activates itself once the money arrives (usually under 1 minute).',
-      paid: '✅ Payment received – activating…', done: '✅ Licence activated', close: 'Close', loading: 'Creating QR code…',
+      copy: 'Copy', copied: 'Copied', wait: 'Waiting for payment… the software activates itself once the money arrives (usually under 1 minute).',
+      paid: 'Payment received – activating…', done: 'Licence activated', close: 'Close', loading: 'Creating QR code…',
       noNet: 'Cannot reach the server. Check the connection and retry.', retry: '↻ Retry',
       phone: 'No internet on this machine? Open this link on a phone, pay by QR, then paste the long code shown into "Enter activation code":',
       slow: 'No payment seen yet. If you have paid, press "Check again" or contact the seller with your machine ID.', check: '↻ Check again',
@@ -563,10 +563,10 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.32';
+const APP_VER='1.33';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
-const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ⛽ ~'+Math.round(hrs*set.own.fuelLph)+' L':'';
+const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
 
 /* ================= Toán hàng hải ================= */
 const R_NM = 3440.065, D2R = Math.PI/180;
@@ -1064,12 +1064,12 @@ function okModal(){ const i=$('mi'); const v=i?i.value.trim():true; const cb=mod
 function closeModal(){ $('modal').style.display='none'; modalCb=null; modalAllowEmpty=false; }
 let panelBackFn=null, lastErrT=0;
 window.addEventListener('error',e=>{ const now=Date.now(); if(now-lastErrT<4000||!e.message) return; lastErrT=now;
-  try{ toast('⚠ Lỗi: '+e.message+(e.lineno?' (dòng '+e.lineno+')':'')); }catch(_){} });
+  try{ toast('Lỗi: '+e.message+(e.lineno?' (dòng '+e.lineno+')':'')); }catch(_){} });
 function openPanel(title,html,backFn){ hidePopup(); const pn=$('panel'), ob=pn.querySelector('.body'), keep=pn.style.display==='flex'&&pn.dataset.t===title&&ob?ob.scrollTop:0;
   pn.dataset.t=title; panelBackFn=typeof backFn==='function'?backFn:null;
   pn.innerHTML=`<header>${panelBackFn?`<button class="back" aria-label="Quay lại" onclick="panelBackFn&&panelBackFn()">${ic('back')}</button>`:''}<span>${title}</span><button aria-label="Đóng" onclick="closePanel()">${ic('close')}</button></header><div class="body">${html}</div>`;
-  pn.style.display='flex'; if(keep) pn.querySelector('.body').scrollTop=keep; }
-function closePanel(){ panelBackFn=null; $('panel').style.display='none'; }
+  pn.style.display='flex'; if(keep) pn.querySelector('.body').scrollTop=keep; posBanner(); }
+function closePanel(){ panelBackFn=null; $('panel').style.display='none'; posBanner(); }
 window.onBack=function(){ if($('modal').style.display==='flex'){ closeModal(); return true; }
   if($('panel').style.display==='flex'){ if(panelBackFn) panelBackFn(); else closePanel(); return true; }
   if($('popup').style.display==='block'){ hidePopup(); return true; }
@@ -1078,7 +1078,7 @@ window.onBack=function(){ if($('modal').style.display==='flex'){ closeModal(); r
   // đang dẫn đường / canh neo / ghi vết mà bấm Quay lại: trước đây app thoát ngay, mất cảnh báo → phải hỏi lại
   const busy=[nav&&'dẫn đường',anchor&&'canh neo',rec&&'ghi vết đi',trip&&fix&&fix.sog>1&&'ghi nhật ký',mob&&'theo dõi người rơi xuống biển'].filter(Boolean);
   if(busy.length&&NA&&NA.exitApp){ actSheet('Đang '+busy.join(', '),'Thoát hẳn sẽ dừng định vị và tắt mọi báo động.',[
-    ['down','Thu nhỏ, vẫn chạy nền',()=>{ if(set.bg===false) setBg(true); NA.minimize(); }], ['stop','Thoát hẳn',()=>NA.exitApp(),'r'] ]); return true; }
+    ['down','Thu nhỏ, vẫn chạy nền',()=>{ if(set.bg===false) setBg(true); NA.minimize(); }], ['stop','Thoát hẳn',()=>{ saveAll(); NA.exitApp(); },'r'] ]); return true; }
   return false; };
 
 /* ================= Vị trí tàu mình: GPS máy, GPS tàu (NMEA) hoặc AIS (!AIVDO) ================= */
@@ -1552,9 +1552,10 @@ function logStep(p){ const v=p.sog||0, stop=(+set.log.stopMin||0)*60000;
   const T=trip, dt=p.t-T.tk; if(dt<=0){ if(dt<-5000) T.tk=T.tp=p.t; return; }
   const L={lat:T.la,lon:T.lo}, d=distNm(L,p);
   if(dt>120000){      // mất vị trí hoặc app bị tắt một lúc: nối thẳng hai vị trí nếu tốc độ hợp lý
-    const kn=d/(dt/3600000);
-    if(dt>(stop?12:48)*3600000||(stop&&dt>=stop&&d<0.1)){ tripEnd(T.st||T.tk); return logStep(p); }
-    if(kn<=70){ T.nm+=d; if(kn>=0.5){ T.run+=dt; T.st=null; if(d>=0.5) T.gap=(T.gap||0)+d; } else if(!T.st){ T.st=T.tk; T.sl=[p.lat,p.lon]; } T.la=p.lat; T.lo=p.lon; T.tp=p.t; }
+    const kn=d/(dt/3600000), vk=T.run>600000?Math.max(1,T.nm/(T.run/3600000)):0;
+    // app tắt lâu hơn thời gian chờ: chỉ nối tiếp khi lúc tắt tàu đang chạy và thật sự đã đi xa. Neo đậu, hoặc mang điện thoại về nhà rồi mở lại, thì khép chuyến tại chỗ cũ
+    if(dt>(stop?12:48)*3600000||(stop&&dt>=stop&&(T.st||kn<2))){ tripEnd(T.st||T.tk); return logStep(p); }
+    if(kn<=70){ T.nm+=d; if(kn>=0.5){ T.run+=vk?Math.min(dt,d/vk*3600000):dt; T.st=null; if(d>=0.5) T.gap=(T.gap||0)+d; } else if(!T.st){ T.st=T.tk; T.sl=[p.lat,p.lon]; } T.la=p.lat; T.lo=p.lon; T.tp=p.t; }
   } else {
     const wild=d>0.03+80*(p.t-T.tp)/3600000;      // GPS nhảy vọt: bỏ qua vị trí này
     if(!wild){
@@ -1563,9 +1564,9 @@ function logStep(p){ const v=p.sog||0, stop=(+set.log.stopMin||0)*60000;
         if(far){ T.nm+=d; if(v>=0.5){ T.run+=Math.min(300000,p.t-(T.mv||p.t)); T.st=null; T.mv=null; } else { T.st=p.t; T.sl=[p.lat,p.lon]; } T.la=p.lat; T.lo=p.lon; T.tp=p.t; } }
       else if(v>=0.5){ T.run+=dt; if(d>=0.005){ T.nm+=d; T.la=p.lat; T.lo=p.lon; T.tp=p.t; } if(v<=80) T.max=Math.max(T.max,Math.min(v,T.v||0)); }
       else { T.nm+=d; T.la=p.lat; T.lo=p.lon; T.tp=p.t; T.st=p.t; T.sl=[p.lat,p.lon]; T.mv=null; }
-      T.v=v; }
-    if(stop&&T.st&&p.t-T.st>=stop&&T.nm>=0.1){ tripEnd(T.st); return; } }
+      T.v=v; } }
   T.tk=p.t;
+  if(stop&&T.st&&p.t-T.st>=stop&&T.nm>=0.1){ tripEnd(T.st); return; }
   const q=T.pts[T.pts.length-1], ds=p.t/1000-q[0], turn=v>=1&&p.cog!=null&&q[4]!=null?Math.abs(((p.cog-q[4]+540)%360)-180):0;
   if(ds>=(T.st?3600:600)||(turn>25&&ds>=60&&distNm({lat:q[1],lon:q[2]},p)>0.1)) T.pts.push(logPt(p));      // 10 phút một dòng, thêm dòng khi đổi hướng rõ
   if(p.t-logSv>60000||p.t<logSv){ logSv=p.t; store.save('trip',T); } }
@@ -1627,7 +1628,7 @@ function viewTrip(id){ const T=logT(id); if(!T) return; if(mode) endMode(); logV
   const b=$('modebar'); b.innerHTML=`<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0"><b>${esc(logName(T))}</b><div class="note" style="padding:2px 0 0">${fmtNm(T.nm)} · ${logSpan(T)}</div></div><button class="mini" onclick="closeTrip()">Đóng</button></div>`; b.style.display='block'; $('bmob').style.display='none'; }
 function closeTrip(){ const T=logView; logView=null; if(!mode){ $('modebar').style.display='none'; $('bmob').style.display=''; } redraw(); if(T&&logT(T.id)) showTrip(T.id); }
 function drawTrip(){ if(!logView) return; const c='#00897b'; line(logView.pts.map(p=>({lat:p[1],lon:p[2]})),c,3.5);
-  logView.pts.forEach((p,i)=>{ const [x,y]=ll2s(p[1],p[2]), e=i===0||i===logView.pts.length-1; dot(x,y,e?6:3,e?c:'#fff',c); if(e) label((i?'Đến ':'Đi ')+hhmm(p[0]*1000),x+9,y+4,c); }); }
+  logView.pts.forEach((p,i)=>{ const [x,y]=ll2s(p[1],p[2]), e=i===0||i===logView.pts.length-1; dot(x,y,e?6:3,e?c:'#fff',c); if(e){ const s=(i?'Đến ':'Đi ')+hhmm(p[0]*1000); ctx.font='600 13px system-ui,sans-serif'; const w=ctx.measureText(s).width; label(s,x+w+12>innerWidth?x-w-9:x+9,i?y-10:y+18,c); } }); }
 
 /* ---- Báo cáo ---- */
 let repId=null, repSel='all';
@@ -1636,6 +1637,7 @@ function repRange(){ const n=new Date(), m0=new Date(n.getFullYear(),n.getMonth(
 const repTrips=()=>{ if(repId) return logs.filter(T=>T.id===repId); const r=repRange()[repSel]; return logs.filter(T=>T.t0>=r[0]&&T.t0<r[1]).sort((a,b)=>a.t0-b.t0); };
 function showReport(id){ repId=id||null; const n=()=>repTrips().length;
   openPanel('Xuất báo cáo',`${repId?`<p class="note" style="font-size:14px">Chuyến: <b>${esc(logName(logT(repId)))}</b></p>`:`<div class="cl">Khoảng thời gian</div><select onchange="repSel=this.value;$('repn').textContent=repTrips().length+' chuyến'">${Object.entries(repRange()).map(([k,r])=>`<option value="${k}" ${k===repSel?'selected':''}>${r[2]}</option>`).join('')}</select><p class="note" id="repn">${n()} chuyến</p>`}
+  ${trip&&!repId?'<p class="note" style="color:#ffd54a">Chuyến đang ghi chưa có trong báo cáo. Bấm Kết thúc chuyến trước nếu muốn đưa vào.</p>':''}
   <div class="cl">Tên tàu, số đăng ký (in ở đầu báo cáo)</div><input id="repship" type="text" value="${esc(set.log.ship)}" placeholder="vd: Hải Âu 01, HP-12345" onchange="set.log.ship=this.value.trim();saveSet()">
   <label class="sw"><input type="checkbox" id="reppos" ${set.log.pos!==false?'checked':''} onchange="set.log.pos=this.checked;saveSet()">Kèm bảng vị trí theo giờ</label>
   <div class="grid"><button class="b p" onclick="repXlsx()">${ic('file')}Tệp Excel</button><button class="b p" onclick="repPdf()">${ic('up')}PDF hoặc in</button></div>
@@ -1766,9 +1768,13 @@ function posBanner(){
   const cp=$('compass'); const cpOn=cp&&cp.style.display!=='none';
   if(cp) cp.style.top=(tH+10)+'px';
   const wide=W>=620;
-  const leftX=(cpOn&&wide)?(10+(cp.offsetWidth||162)+12):10;
+  const pn=$('panel'), pOn=pn&&pn.style.display==='flex', bn=$('banner');
+  // báo động đang kêu mà có bảng đang mở: phải thấy được nút Tắt còi. Màn hình rộng thì nằm bên phải bảng, điện thoại thì nằm đè lên đầu bảng
+  const urgent=pOn&&bn&&bn.style.display==='block'&&!bn.classList.contains('ack')&&!bn.classList.contains('warn');
+  if(bn) bn.style.zIndex=urgent?12:'';
+  const leftX=wide?Math.max(cpOn?10+(cp.offsetWidth||162)+12:10,pOn?pn.offsetLeft+pn.offsetWidth+10:0):10;
   let y=tH+10;
-  if(cpOn&&!wide) y+=(cp.offsetHeight||156)+8;
+  if(cpOn&&!wide&&!urgent) y+=(cp.offsetHeight||156)+8;
   // xếp lần lượt từ trên xuống, không thanh nào che thanh nào: MOB → báo động → báo động đang tắt → bám tàu → tải hải đồ
   for(const [id,on] of [['mobbar','block'],['banner','block'],['almoff','flex'],['followbar','flex'],['dlbox','flex']]){ const e=$(id); if(!e) continue;
     e.style.left=leftX+'px'; if(id==='followbar') e.style.maxWidth=`calc(100% - ${leftX+68}px)`;
@@ -1929,11 +1935,11 @@ function drvRender(){ const D=drvSel, files=D.files, MARGIN=100*1048576;
     <div style="display:flex;gap:8px;margin:4px 0"><button class="b" style="padding:6px 10px" onclick="drvPickAll(1)">Chọn tệp chưa có</button><button class="b" style="padding:6px 10px" onclick="drvPickAll(0)">Bỏ chọn</button></div>
     <div style="max-height:38vh;overflow:auto;margin:6px 0 8px;font-size:14px">${files.map((f,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1d3a50;cursor:pointer">
       <input type="checkbox" style="width:20px;height:20px" ${D.pick.has(i)?'checked':''} onchange="drvPick(${i},this.checked)">
-      <span style="flex:1">${D.have(f)?'✅ ':''}${esc((f.dir?f.dir+' / ':'')+f.name)}</span><span style="white-space:nowrap;color:#9fc4dc">${drvSz(f.size)}</span></label>`).join('')}</div>
+      <span style="flex:1">${D.have(f)?'<b style="color:#7ee787">✓</b> ':''}${esc((f.dir?f.dir+' / ':'')+f.name)}</span><span style="white-space:nowrap;color:#9fc4dc">${drvSz(f.size)}</span></label>`).join('')}</div>
     <div style="font-size:15px;line-height:1.6">Đã chọn: <b>${picked.length} tệp – ${drvSz(need)}</b>${unknown?` <span class="note">(+${unknown} tệp chưa rõ dung lượng)</span>`:''}<br>
     Bộ nhớ ${PC?'ổ đĩa':'máy'} còn trống: <b style="color:${short?'#ff8a80':'#7ee787'}">${D.free>=0?drvSz(D.free):'không rõ'}</b>${D.free>=0&&picked.length&&!short?` → sau khi tải còn ~${drvSz(D.free-need)}`:''}</div>
-    ${short?`<p style="color:#ff8a80;margin:10px 0 0"><b>⚠ Không đủ bộ nhớ.</b> Cần thêm khoảng <b>${drvSz(need+MARGIN-D.free)}</b>. Bỏ bớt tệp, hoặc xoá bớt ảnh, video, ứng dụng không dùng, hải đồ cũ (Hải đồ ▸ Hải đồ trong máy).</p>`
-      :`<p class="note">${nHave?'✅ = đã có trên máy (chọn lại sẽ tải lại). ':''}Tệp hải đồ thường nặng, nên dùng Wi‑Fi.</p>`}
+    ${short?`<p style="color:#ff8a80;margin:10px 0 0"><b>Không đủ bộ nhớ.</b> Cần thêm khoảng <b>${drvSz(need+MARGIN-D.free)}</b>. Bỏ bớt tệp, hoặc xoá bớt ảnh, video, ứng dụng không dùng, hải đồ cũ (Hải đồ ▸ Hải đồ trong máy).</p>`
+      :`<p class="note">${nHave?'✓ = đã có trên máy (chọn lại sẽ tải lại). ':''}Tệp hải đồ thường nặng, nên dùng Wi‑Fi.</p>`}
     <div class="acts"><button class="b" onclick="closeModal()">Đóng</button>${picked.length&&!short?`<button class="b p" onclick="drvGo()">⬇ Tải ${picked.length} tệp</button>`:''}</div></div>`; }
 function drvPick(i,on){ if(on) drvSel.pick.add(i); else drvSel.pick.delete(i); const sc=document.querySelector('#modal .box div[style*="overflow"]'), st=sc?sc.scrollTop:0; drvRender(); const s2=document.querySelector('#modal .box div[style*="overflow"]'); if(s2) s2.scrollTop=st; }
 function drvPickAll(on){ drvSel.pick=new Set(on?drvSel.files.map((f,i)=>drvSel.have(f)?-1:i).filter(i=>i>=0):[]); drvRender(); }
@@ -1948,13 +1954,13 @@ window.onDriveProgress=function(i,n,name,done,size){ drvBusy=true; const pct=siz
 window.onDriveDone=function(ok,skip,fail,err){ drvBusy=false; drvBox(null);
   if(fail||err) toast((ok?'Đã tải '+ok+' tệp. ':'')+(err||'Có '+fail+' tệp lỗi')); else toast(ok?'Đã tải xong '+ok+' hải đồ'+(skip?' (bỏ qua '+skip+' tệp đã có)':''):'Đã có đủ hải đồ'); refreshCharts(); };
 function splitAsk(){ modalCb=null;
-  $('modal').innerHTML=`<div class="box"><p><b>✂ Chia nhỏ tệp hải đồ</b></p><p>Mỗi tệp nhỏ tối đa:</p>
+  $('modal').innerHTML=`<div class="box"><p><b>Chia nhỏ tệp hải đồ</b></p><p>Mỗi tệp nhỏ tối đa:</p>
    <select id="splitmb" style="width:100%"><option value="200">200 MB</option><option value="500" selected>500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option></select>
    <p class="note">Bấm Chọn tệp rồi chọn một hoặc nhiều tệp .mbtiles. Kết quả lưu trong thư mục <b>&lt;tên tệp&gt;_chia_nho</b> cạnh tệp gốc (tệp gốc giữ nguyên). Cần ổ đĩa trống bằng khoảng dung lượng tệp gốc.</p>
    <div class="acts"><button class="b" onclick="closeModal()">Huỷ</button><button class="b p" onclick="const v=$('splitmb').value;closeModal();NA.splitMbtiles(+v)">Chọn tệp…</button></div></div>`;
   $('modal').style.display='flex'; }
 window.onSplitProgress=function(a,b,t){ const pct=b?Math.floor(a*100/b):0; const bx=$('dlbox');
-  bx.innerHTML=`<div style="flex:1">✂ <b>${esc(t)}</b><div style="height:5px;background:#24465c;border-radius:3px;margin-top:5px"><div style="height:5px;width:${pct}%;background:#ffb74d;border-radius:3px"></div></div></div><button class="b r" style="padding:6px 10px" onclick="NA.splitCancel()">Dừng</button>`; bx.style.display='flex'; };
+  bx.innerHTML=`<div style="flex:1"><b>${esc(t)}</b><div style="height:5px;background:#24465c;border-radius:3px;margin-top:5px"><div style="height:5px;width:${pct}%;background:#ffb74d;border-radius:3px"></div></div></div><button class="b r" style="padding:6px 10px" onclick="NA.splitCancel()">Dừng</button>`; bx.style.display='flex'; };
 window.onSplitDone=function(m){ $('dlbox').style.display='none'; toast(m); };
 function pickChart(){ if(NA) NA.pickMbtiles(); else toast('Chỉ dùng được trong app Android'); }
 function zoomChart(id){ const c=charts.find(c=>c.id===id); if(c&&c.bounds){ closePanel(); fitBounds(c.bounds); if(S.zoom<c.minzoom) S.zoom=c.minzoom; redraw(); } }
@@ -2665,14 +2671,14 @@ async function licSync(manual){ if(!licSt.id||!LIC_URL.startsWith('http')) retur
   }catch(e){ if(manual) lockMsg('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); return 'net'; } }
 /* 🔄 Kiểm tra bản quyền: hỏi máy chủ theo ID máy; ID còn hạn thì tự đồng bộ bản quyền về máy và mở khoá */
 let licChecking=false;
-async function licCheck(btn){ if(licChecking) return; licChecking=true; const old=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent='⏳ Đang kiểm tra…'; }
+async function licCheck(btn){ if(licChecking) return; licChecking=true; const old=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent='Đang kiểm tra…'; }
   const say=m=>{ lockMsg(m); const e=$('licmsg2'); if(e) e.textContent=m; toast(m); };
   say('Đang kiểm tra bản quyền của ID '+fmtId(licSt.id)+' trên máy chủ…');
   const r=navigator.onLine===false?'net':await licSync(true);
   licChecking=false; if(btn){ btn.disabled=false; btn.textContent=old; }
   if(r==='revoked') return say(lic.revoked);
   if(r==='net'||r==='error'||!r) return say('Không kết nối được máy chủ bản quyền. Kiểm tra mạng rồi thử lại.');
-  if(licSt.ok&&licSt.type==='paid') return say('✅ Máy có bản quyền đến '+fmtDate(licSt.exp)+' (còn '+fmtLeft(licSt.exp-licNow())+') – đã đồng bộ về máy.');
+  if(licSt.ok&&licSt.type==='paid') return say('Máy có bản quyền đến '+fmtDate(licSt.exp)+' (còn '+fmtLeft(licSt.exp-licNow())+') – đã đồng bộ về máy.');
   if(licSt.ok) return say('Máy chủ chưa có bản quyền cho ID '+fmtId(licSt.id)+'. Đang dùng thử – còn '+fmtLeft(licSt.exp-licNow())+'.');
   say('Máy chủ chưa có bản quyền cho ID '+fmtId(licSt.id)+'. Gửi ID này cho Mr Công 0586 568 569 để mua hoặc cấp lại mã.'); }
 async function licEnter(input){ const c=cleanCode(input); const say=m=>{ lockMsg(m); const e=$('licmsg2'); if(e) e.textContent=m; };
@@ -2691,29 +2697,29 @@ function payOpts(){ return { url:LIC_URL, plat:PC?'windows':'android', id:()=>li
     toast('Đã kích hoạt bản quyền – hạn dùng đến '+fmtDate(licSt.exp)); return licSt.ok; } }; }
 function payMount(el){ if(window.PayQR&&el&&licSt.id) PayQR.mount(el,payOpts()); }
 function lockMsg(m){ const e=$('lmsg'); if(e) e.textContent=m||''; }
-function contactBtns(){ return `<div class="grid" style="margin-top:10px"><button class="b" onclick="openUrl('tel:0586568569')">📞 Gọi Mr Công</button><button class="b" onclick="openUrl('https://zalo.me/0586568569')">💬 Zalo 0586 568 569</button></div>`; }
+function contactBtns(){ return `<div class="grid" style="margin-top:10px"><button class="b" onclick="openUrl('tel:0586568569')">Gọi Mr Công</button><button class="b" onclick="openUrl('https://zalo.me/0586568569')">Zalo 0586 568 569</button></div>`; }
 function copyId(){ const t='ID máy Hải đồ VN: '+fmtId(licSt.id); try{ navigator.clipboard.writeText(t).then(()=>toast('Đã chép ID máy'),()=>toast(t)); }catch(e){ toast(t); } }
 function showLock(){ const L=$('lock'); if(L.style.display==='flex'&&$('lcode')) return;
   closePanel(); hidePopup&&hidePopup();
   const why=lic.revoked?lic.revoked:licSt.type==='trial'?'Đã hết thời gian dùng thử 7 ngày.':licSt.type==='paid'?'Bản quyền đã hết hạn ngày '+fmtDate(licSt.exp)+'.':'Phần mềm chưa được kích hoạt.';
-  L.innerHTML=`<div class="card"><h2>🔑 Hải đồ VN – cần mã bản quyền</h2><p>${why} Hải đồ tạm khoá cho tới khi nhập mã.</p>
+  L.innerHTML=`<div class="card"><h2>Hải đồ VN – cần mã bản quyền</h2><p>${why} Hải đồ tạm khoá cho tới khi nhập mã.</p>
     <p style="margin:10px 0 2px">ID máy của bạn (gửi cho Mr Công để mua mã):</p><div class="id">${fmtId(licSt.id)}</div><div id="payqrLock"></div>
-    <div class="grid"><button class="b" onclick="copyId()">📋 Chép ID máy</button>${licSt.type?'':'<button class="b" onclick="licSync(true)">↻ Dùng thử 7 ngày</button>'}</div>
-    <div class="grid"><button class="b p" onclick="licCheck(this)">🔄 Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>
+    <div class="grid"><button class="b" onclick="copyId()">Chép ID máy</button>${licSt.type?'':'<button class="b" onclick="licSync(true)">↻ Dùng thử 7 ngày</button>'}</div>
+    <div class="grid"><button class="b p" style="grid-column:span 2" onclick="licCheck(this)">Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>
     <p class="note" style="margin:4px 0 0">Đã mua bản quyền mà cài lại app hoặc đổi máy? Bấm nút trên – ID máy còn hạn sẽ tự lấy lại bản quyền.</p>
     <p style="margin:14px 0 6px">Nhập mã kích hoạt:</p><input id="lcode" placeholder="HD-XXXX-XXXX-XX" autocomplete="off" autocapitalize="characters" spellcheck="false" onkeydown="if(event.key==='Enter')licEnter(this.value)">
     <div class="msg" id="lmsg">${licSt.type?'':'Lần đầu sử dụng cần có mạng để nhận 7 ngày dùng thử.'}</div>
-    <div class="grid"><button class="b p" onclick="licEnter($('lcode').value)">✔ Kích hoạt</button></div>${contactBtns()}
+    <div class="grid"><button class="b p" style="grid-column:span 2" onclick="licEnter($('lcode').value)">Kích hoạt</button></div>${contactBtns()}
     <p class="note" style="margin-top:12px">Mã bản quyền dùng 365 ngày, gắn với máy này. Sau khi kích hoạt dùng được cả khi không có mạng.</p></div>`;
   L.style.display='flex'; payMount($('payqrLock')); }
 function showLicense(){ const left=licSt.exp-licNow();
-  openPanel('Bản quyền',`<div class="info"><p style="font-size:18px">${licSt.ok?(licSt.type==='paid'?'✅ Đã kích hoạt bản quyền':'⏳ Đang dùng thử'):'⛔ Chưa có bản quyền'}</p>
+  openPanel('Bản quyền',`<div class="info"><p style="font-size:18px">${licSt.ok?(licSt.type==='paid'?'Đã kích hoạt bản quyền':'Đang dùng thử'):'Chưa có bản quyền'}</p>
    ${licSt.ok?`<p>Còn lại: <b style="font-size:22px;color:#ffd54a">${fmtLeft(left)}</b><br>Hết hạn lúc: <b>${fmtDate(licSt.exp)}</b></p>`:''}
    <p>ID máy: <b style="font-family:ui-monospace,monospace;font-size:18px">${fmtId(licSt.id)}</b> <button class="b" style="padding:4px 10px" onclick="copyId()">Chép</button></p><div id="payqrLic"></div>
    <p style="margin-bottom:6px">${licSt.type==='paid'?'Gia hạn – nhập mã mới (thời gian được cộng nối tiếp):':'Nhập mã kích hoạt:'}</p>
    <input id="lcode2" placeholder="HD-XXXX-XXXX-XX" style="width:100%;box-sizing:border-box;text-transform:uppercase;font-size:17px;padding:12px;border-radius:10px;border:1px solid #2f5672;background:#0a1a27;color:#fff" autocomplete="off" onkeydown="if(event.key==='Enter')licEnter(this.value)">
    <div id="licmsg2" style="color:#ffd54a;min-height:20px;margin:6px 0"></div>
-   <div class="grid"><button class="b p" onclick="licEnter($('lcode2').value)">✔ Kích hoạt</button></div><div class="grid"><button class="b" onclick="licCheck(this).then(()=>{ const m=$('licmsg2')&&$('licmsg2').textContent; showLicense(); if(m&&$('licmsg2')) $('licmsg2').textContent=m; })">🔄 Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>${contactBtns()}</div>`,showSettings); payMount($('payqrLic')); }
+   <div class="grid"><button class="b p" style="grid-column:span 2" onclick="licEnter($('lcode2').value)">Kích hoạt</button></div><div class="grid"><button class="b" style="grid-column:span 2" onclick="licCheck(this).then(()=>{ const m=$('licmsg2')&&$('licmsg2').textContent; showLicense(); if(m&&$('licmsg2')) $('licmsg2').textContent=m; })">Kiểm tra bản quyền (đồng bộ máy chủ)</button></div>${contactBtns()}</div>`,showSettings); payMount($('payqrLic')); }
 async function licInit(){ try{ licSt.id=await machineId(); }catch(e){ licSt.id='A00000000000'; }
   await licEval();
   licSync(false);   // mỗi lần mở app: ID còn hạn trên máy chủ tự đồng bộ bản quyền về
@@ -2744,7 +2750,7 @@ function playLicInit(){licSt.id="PLAY";playSync();
   showLock=function(){playSync();if(window.onPlayStatus)onPlayStatus(null,"");};
   if(typeof licGate==="function")licGate=function(){playSync();if(licSt.ok)return true;showLock();return false;};
   showLicense=function(){const a=PlayGate.active(),d=PlayGate.daysLeft(),pr=PlayGate.status().price;
-    openPanel('Bản quyền',`<div class="info"><p style="font-size:18px">${a?"✅ Đã đăng ký gói năm (Google Play)":(d>0?"⏳ Đang dùng thử miễn phí – còn "+d+" ngày":"⛔ Đã hết thời gian dùng thử")}</p>
+    openPanel('Bản quyền',`<div class="info"><p style="font-size:18px">${a?"Đã đăng ký gói năm (Google Play)":(d>0?"Đang dùng thử miễn phí – còn "+d+" ngày":"Đã hết thời gian dùng thử")}</p>
       <p>Sau ${PlayGate.status().trialDays||15} ngày dùng thử, đăng ký gói năm qua Google Play để tiếp tục sử dụng${pr?" ("+pr+" / năm)":""}.</p>
       <div class="grid">${a?'<button class="b" onclick="PlayGate.manage()">Quản lý gói đăng ký</button>':'<button class="b p" onclick="PlayGate.subscribe()">Đăng ký gói năm</button>'}<button class="b" onclick="PlayStore.refresh()">↻ Kiểm tra lại</button></div></div>`,showSettings);};
   window.onPlayChange=function(){playSync();};
@@ -2794,7 +2800,8 @@ if(logPurge()) store.save('log',logs);
 { const nv=store.load('nav');      // app bị tắt giữa chừng: hỏi để chạy tiếp tuyến, không tự ý lái
   if(nv&&nv.pts&&nv.pts.length&&Date.now()-nv.t<12*3600000) setTimeout(()=>{ if(nav||$('modal').style.display==='flex') return;
     actSheet('Tiếp tục dẫn đường?',esc(nv.name)+' · đang tới điểm '+(nv.idx+1)+'/'+nv.pts.length+' lúc '+hhmm(nv.t),[['go','Tiếp tục',()=>{ startNav(nv.name,nv.pts,nv.idx); if(nv.from){ nav.from=nv.from; saveNav(); updNav(); } }],['stop','Không, kết thúc tuyến',()=>saveNav(),'r']]); },1800); }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(trip) store.save('trip',trip); if(rec) store.save('rec',rec); if(nav) saveNav(); saveSet(); } });   // lưu ngay khi rời app, không mất đoạn vết cuối
+function saveAll(){ if(trip) store.save('trip',trip); if(rec) store.save('rec',rec); if(nav) saveNav(); saveSet(); }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveAll(); }); window.addEventListener('pagehide',saveAll);   // lưu ngay khi rời app, không mất đoạn vết cuối
 if(!NA && navigator.geolocation) navigator.geolocation.watchPosition(p=>window.onGps(p.coords.latitude,p.coords.longitude,p.coords.speed==null?-1:p.coords.speed,p.coords.heading==null?-1:p.coords.heading,p.coords.accuracy,p.timestamp),()=>{}, {enableHighAccuracy:true});
 if(NA) NA.ready();
 try{ sensApply(); }catch(e){}

@@ -1,16 +1,16 @@
 HẢI ĐỒ VN – BẢN WINDOWS
 =======================
 
-CHẠY CHƯƠNG TRÌNH
-- Giải nén cả thư mục HaiDoVN ra một chỗ cố định (ví dụ D:\HaiDoVN), rồi chạy HaiDoVN.exe.
-- Có thể chuột phải HaiDoVN.exe > Send to > Desktop (create shortcut) để tạo biểu tượng ngoài màn hình.
+CÀI ĐẶT
+- Chạy HaiDoVN-Setup-….exe rồi bấm Tiếp theo. Không cần quyền quản trị. Có biểu tượng ngoài màn hình và trong Start.
 - Lần đầu Windows có thể hiện "Windows protected your PC" vì phần mềm chưa ký số:
   bấm "More info" > "Run anyway".
-- Cần Windows 10 hoặc 11 có Microsoft Edge WebView2 (thường có sẵn). Nếu thiếu, tải "WebView2 Runtime"
-  miễn phí ở trang của Microsoft. Khi không có WebView2, chương trình tự mở bằng Microsoft Edge.
+- Cập nhật: đóng chương trình rồi chạy bộ cài mới, cài đè lên. Điểm, tuyến, nhật ký, bản quyền vẫn giữ nguyên.
+- Gỡ: Settings > Apps > Hải đồ VN > Uninstall. Dữ liệu của bạn vẫn còn trong máy.
+- Cần Windows 10 hoặc 11 (64-bit). Nếu máy thiếu Microsoft WebView2, bộ cài tự tải và cài thêm (cần mạng).
 
 HẢI ĐỒ
-- Nút ▤ > "＋ Chèn hải đồ": chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
+- Chức năng > Hải đồ > Thêm tệp hải đồ trong máy: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
 - Các dạng đọc được:
   * MBTiles (.mbtiles) – SAS Planet, MOBAC, QGIS...
   * BSB/KAP (.kap) – hải đồ raster NOAA, UKHO, hải đồ quét có toạ độ. Lần đầu mở mỗi tệp
@@ -19,9 +19,9 @@ HẢI ĐỒ
 - Trên máy tính, tệp được dùng ngay tại chỗ, KHÔNG chép. Đừng di chuyển hay xoá tệp gốc.
   Nút "Xoá" trong app chỉ gỡ tệp khỏi danh sách.
 
-GPS, AIS VÀ THIẾT BỊ NGOẠI VI (mục ☰ > 📡 AIS & Kết nối)
+GPS, AIS VÀ THIẾT BỊ NGOẠI VI (Chức năng > Cài đặt > Kết nối thiết bị)
 - Có thể bật nhiều kết nối cùng lúc (giống OpenCPN), ví dụ GPS qua cổng COM + AIS qua Wi-Fi.
-- Bấm "＋ Thêm kết nối", chọn loại:
+- Bấm "Thêm kết nối", chọn loại:
   1) Cổng COM (dây USB / RS232): chọn cổng, chọn tốc độ baud (GPS thường 4800, AIS 38400,
      hoặc "Tự dò tốc độ" nếu không rõ). Cần cài driver của cáp (CH340, CP210x, PL2303, FTDI…).
   2) Mạng TCP: nhập địa chỉ IP và cổng (AIS Pilot Plug, bộ thu AIS có Wi-Fi…).
@@ -29,16 +29,22 @@ GPS, AIS VÀ THIẾT BỊ NGOẠI VI (mục ☰ > 📡 AIS & Kết nối)
 - "Lọc câu NMEA": bỏ qua hoặc chỉ nhận một số câu (vd GSV, GSA).
 - "Gửi dữ liệu ra cổng này": khi chạy theo điểm/tuyến, app gửi RMB, APB, XTE, RMC mỗi giây
   cho máy lái tự động.
-- "📜 Xem dữ liệu NMEA": xem trực tiếp dữ liệu nhận được để kiểm tra thiết bị.
-- "⚙ Tuỳ chọn AIS & tàu mình": MMSI tàu mình, vòng cự ly, độ dài vectơ dự đoán, thời gian
+- "Xem dữ liệu nhận": xem trực tiếp dữ liệu nhận được để kiểm tra thiết bị.
+- Cài đặt AIS (trong mục Tàu AIS): MMSI tàu mình, vòng cự ly, độ dài vectơ dự đoán, thời gian
   đánh dấu/xoá tàu mất tín hiệu, chỉ cảnh báo va trong phạm vi, bỏ qua tàu neo.
+
+NHẬT KÝ CHUYẾN ĐI (Chức năng > Nhật ký)
+- Tự ghi khi tàu chạy từ 1 kn: giờ đi, giờ đến, quãng đường, giờ chạy, dầu, vị trí, sự kiện.
+- Nhập mức tiêu thụ dầu (lít/giờ) một lần để tính dầu. Nhập số lít thực tế khi đổ dầu để báo cáo chính xác.
+- Chọn giữ 7, 30 hoặc 365 ngày. Quá hạn tự xoá và không lấy lại được.
+- Xuất báo cáo: tệp Excel, hoặc mở trong trình duyệt để in / lưu PDF.
 
 PHÍM TẮT
 - Lăn chuột: phóng to/thu nhỏ. Kéo chuột: di chuyển bản đồ. Nhấn giữ chuột trái: menu tại điểm đó.
 - Phím + / - : phóng to / thu nhỏ.  Phím F: bám theo tàu.  Phím Esc: đóng bảng đang mở.
 
 DỮ LIỆU
-- Điểm, tuyến, vết, cài đặt, bộ nhớ đệm bản đồ được lưu ở %APPDATA%\HaiDoVN
+- Điểm, tuyến, vết, nhật ký, cài đặt, bộ nhớ đệm bản đồ được lưu ở %APPDATA%\HaiDoVN
   (dán đường dẫn này vào thanh địa chỉ của File Explorer để mở). Sao lưu thư mục này là giữ được dữ liệu.
 - Có thể dùng chức năng Xuất GPX / Nhập GPX để chuyển điểm, tuyến, vết giữa điện thoại và máy tính.
 

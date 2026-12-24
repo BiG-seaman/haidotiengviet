@@ -941,6 +941,10 @@ public class MainActivity extends Activity implements LocationListener {
                     js("window.onGpxImported&&onGpxImported(" + JSONObject.quote(new String(d, StandardCharsets.UTF_8)) + ")");
                 } catch (Exception e) { toast("Không đọc được tệp"); }
             }).start();
+        } else if ((req == REQ_FILE_OUT && pendingFile == null) || (req == REQ_GPX_OUT && pendingGpx == null)) {
+            // Android đã tắt app trong lúc chọn chỗ lưu: nội dung không còn, đừng để lại một tệp rỗng
+            try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), uri); } catch (Exception ignored) { }
+            toast("Chưa lưu được tệp, hãy xuất lại");
         } else if (req == REQ_FILE_OUT && pendingFile != null) {
             final byte[] b = pendingFile; pendingFile = null;
             new Thread(() -> {
