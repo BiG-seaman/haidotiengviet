@@ -44,7 +44,9 @@ CÔNG CỤ MỚI
 - Chế độ Ngoài khơi / Vào cảng / Neo đậu: mỗi chế độ nhớ ngưỡng báo động, vạch hướng, vòng cự ly riêng.
 - Phương vị từ tàu: bấm vào chỗ hoặc tàu AIS cần ngắm, số tự cập nhật khi tàu chạy.
 - Lịch trình (dấu ba chấm ở tuyến): giờ tới từng điểm, góc rẽ, gió sóng lúc tới, tốc độ cần chạy để tới đúng giờ.
-- Cập cầu: tốc độ ngang ở mũi và lái, bóng tàu sau 1, 2, 3 phút. Cần la bàn và kích thước tàu.
+- Cập cầu: tốc độ ngang ở mũi và lái, bóng tàu sau 1, 2, 3 phút. Cần la bàn, kích thước tàu và vị trí ăng ten GPS.
+  Số cập nhật 10 lần/giây, gộp GPS, la bàn và tốc độ quay (ROT hoặc con quay điện thoại). Dòng dưới cùng báo sai số ước lượng.
+  Trên điện thoại: đặt máy cố định, cạnh trên chĩa về mũi tàu, và chỉnh la bàn máy trước khi dùng.
 - Màn hình ngày / chạng vạng / đêm đỏ: nút ở góc trên bên phải.
 - Cài đặt có ô tìm: gõ neo, cpa, dầu, đêm…
 - Sao lưu, chuyển máy: một tệp chứa điểm, tuyến, vết, nhật ký và cài đặt.

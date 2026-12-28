@@ -518,6 +518,7 @@ class Nmea:
         self.conns = {}          # id -> {"stop": Event, "write": fn|None}
         self.buf = []
         self.blk = threading.Lock()
+        self.wait = 0.2          # gom dữ liệu mỗi 0,2 giây; lúc cập cầu 0,03 giây
         threading.Thread(target=self.flusher, daemon=True).start()
 
     def status(self, cid, s):
@@ -525,7 +526,7 @@ class Nmea:
 
     def flusher(self):
         while True:
-            time.sleep(0.2)
+            time.sleep(self.wait)
             with self.blk:
                 if not self.buf:
                     continue
@@ -867,6 +868,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(204)
                 threading.Thread(target=pick_mbtiles, daemon=True).start()
                 return
+            if p == "/api/dock_mode":
+                NMEA.wait = 0.03 if q.get("on") == "1" else 0.2
+                return self.send(204)
             if p == "/api/pick_folder":
                 self.send(204)
                 threading.Thread(target=pick_folder, daemon=True).start()

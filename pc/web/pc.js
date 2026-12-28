@@ -10,6 +10,7 @@
     save:(k,v)=>{ try{ sx('POST','/api/save?k='+encodeURIComponent(k),v); }catch(e){} },
     listCharts:()=>{ try{ const x=sx('GET','/api/charts'); return x.status===200?x.responseText:'[]'; }catch(e){ return '[]'; } },
     pickMbtiles:()=>{ post('/api/pick_mbtiles'); },
+    dockMode:on=>{ post('/api/dock_mode?on='+(on?1:0)); },
     pickChartFolder:()=>{ post('/api/pick_folder'); },
     folderCancel:()=>{ post('/api/folder_cancel'); },
     deleteChart:id=>{ try{ sx('POST','/api/delete_chart?id='+encodeURIComponent(id),''); }catch(e){} },

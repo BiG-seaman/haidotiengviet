@@ -235,7 +235,7 @@ body.dockv #top{padding-left:80px}
 .mg button.off{opacity:.55}
 .tr-pill.md{background:#8a4b00;color:#fff;border-color:#ffb95c}
 #conn{position:absolute;z-index:6;display:none;width:250px;background:rgba(8,28,44,.94);border-radius:14px;padding:8px 10px 9px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-#conn svg{display:block;width:100%;height:auto}#conn .x{position:absolute;right:2px;top:0;border:0;background:none;color:#a9c8dc;width:40px;height:36px;display:flex;align-items:center;justify-content:center;z-index:1}
+#conn svg{display:block;width:100%;height:auto}#conn .x{position:absolute;right:2px;top:0;border:0;background:none;color:#a9c8dc;width:40px;height:36px;display:flex;align-items:center;justify-content:center;z-index:1}#bmob{z-index:7}#cn-q{font-size:12px;line-height:1.4;color:#a9c8dc;padding-top:5px}#cn-q a{color:#7cc4ff}#cn-q .sd{margin-right:5px}@media (max-height:500px){#conn{width:204px}}
 table.pl td{vertical-align:top}table.pl small{color:#8fb3c9}
 #redv{display:none;position:fixed;inset:0;background:#ff3517;mix-blend-mode:multiply;pointer-events:none;z-index:2147483000}
 html.nred #redv{display:block}html.nred body{filter:grayscale(1) brightness(.8)}
@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.39';
+const APP_VER='1.40';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -663,6 +663,7 @@ const s2ll = (x,y) => {
 };
 function fmtDeg1(d){ if(d==null||!isFinite(d)) return '---.-°'; let v=Math.round((((d%360)+360)%360)*10)/10; if(v>=360) v=0; return v.toFixed(1).padStart(5,'0')+'°'; }
 function vesselHeading(){
+  if(DK.on&&DK.psi!=null&&set.sens.hdgSrc!=='off'&&fresh(DK.psiT,8000)){ lastValidHdg=(DK.psi%360+360)%360; return {deg:lastValidHdg,lbl:'HDG',ok:true}; }
   if(fix&&fix.hdg!=null&&isFinite(fix.hdg)){ lastValidHdg=fix.hdg; return {deg:fix.hdg,lbl:'HDG',ok:true}; }
   if(fresh(ship.hdgT,10000)&&isFinite(ship.hdg)){ lastValidHdg=ship.hdg; return {deg:ship.hdg,lbl:'HDG',ok:true}; }
   if(fix&&fix.cog!=null&&isFinite(fix.cog)){ lastValidHdg=fix.cog; return {deg:fix.cog,lbl:'COG',ok:true}; }
@@ -729,7 +730,7 @@ function updCompass(){
 function updCompassVis(){
   const on=set.compassShow!==false;
   const c=$('compass'), b=$('bcompass');
-  if(c) c.style.display=on&&!set.conn?'flex':'none'; if(typeof updConn==='function') updConn();
+  if(c) c.style.display=on&&!set.conn?'flex':'none'; if(typeof updConn==='function'){ dkMode(); updConn(); }
   if(b) b.classList.toggle('on',on);
   const bo=$('borient'); if(bo) bo.style.display=on?'none':'';      // hoa la bàn đang mở thì chạm vào nó để đổi hướng bản đồ, không cần nút thứ hai
   updTop();
@@ -949,6 +950,7 @@ function draw(){
     ctx.beginPath(); ctx.arc(x,y,anchor.r/mpp,0,7); ctx.fillStyle=alm.anchor?'rgba(213,0,0,.18)':'rgba(10,132,214,.14)'; ctx.fill();
     ctx.strokeStyle=alm.anchor?'#d50000':'#0a84d6'; ctx.lineWidth=2; ctx.stroke(); label('⚓',x-7,y+5,'#0a3d62'); }
   // tàu mình
+  { const fix=dkFix();
   if(fix){ const [x,y]=ll2s(fix.lat,fix.lon), mpp=40075016.686*Math.cos(fix.lat*D2R)/scale();
     const moving=fix.sog>0.5&&fix.cog!=null, head=fix.hdg!=null?fix.hdg:(moving?fix.cog:null), stale=!fresh(fix.t,6000);
     // đường dẫn hướng mũi tàu (Head Line: auto / hdg / cog / off)
@@ -983,6 +985,7 @@ function draw(){
     } else if(head!=null){ ctx.save(); ctx.translate(x,y); ctx.rotate(head*D2R+rotRad); ctx.beginPath(); ctx.moveTo(0,-17); ctx.lineTo(10,12); ctx.lineTo(0,6); ctx.lineTo(-10,12); ctx.closePath();
       ctx.fillStyle=stale?'#78909c':'#1565c0'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.restore(); }
     else dot(x,y,9,stale?'#78909c':'#1565c0','#fff'); }
+  }
   if(set.conn&&fix) drawGhost();
   drawMob(); drawEdgeHint(); drawScale(); pumpTiles(); viewChanged();
   set.view={lat:y2lat(S.cy),lon:x2lon(S.cx),zoom:S.zoom};
@@ -1185,7 +1188,9 @@ function smoothFix(src,m,prev){ const st=gpsF[src];
   return {lat:plat+(m.lat-plat)*k, lon:plon+(m.lon-plon)*k, sog, cog, acc:m.acc, t:m.t, good:Math.min(99,(prev.good||0)+1)}; }
 let phoneSats=null;
 window.onSats=function(used,seen){ phoneSats={used,seen,t:Date.now()}; };
-window.onGps=function(lat,lon,spd,brg,acc,t){
+window.onGps=function(lat,lon,spd,brg,acc,t,age,sAcc,bAcc){
+  if(DK.on&&!(acc>60)){ const g=age>0&&age<3000?age/1000:.2, ss=Math.max(.05,Math.min(.6,sAcc>0?sAcc*.6:.12)), v=spd>=0?spd:null;   // số thô cho Cập cầu, kèm độ trễ và sai số do máy báo
+    dkPos('phone',1,lat,lon,Math.max(2,Math.min(15,(acc>0?acc:5)*.6)),g); if(v!=null) dkVel('phone',v*KN,brg>=0?brg:null,brg>=0&&bAcc>0?Math.max(ss,v*Math.sin(Math.min(90,bAcc)*D2R)*.6):ss,g); }
   const sog=(spd>=0?spd:0)*1.943844;
   if(acc>0&&acc>150&&phoneFix&&fresh(phoneFix.t,10000)) return;              // điểm quá kém khi đang có điểm tốt
   const m={lat,lon,sog,cog:(brg>=0&&sog>0.4)?brg:null,acc,t:Date.now()};
@@ -1227,6 +1232,8 @@ setInterval(()=>{ // phát hiện mất GPS tàu → tự động chuyển ngu�
   checkSysAlarms();
   const e=$('aisdev'); if(e) e.innerHTML=devStatus(); },2000);
 function shipPos(lat,lon,sog,cog,kind){ const now=Date.now();
+  if(DK.on){ const sr=kind==='vdo'?'ais':'ship'; dkPos(sr,kind==='rmc'||kind==='vdo'?3:kind==='gga'?2:1,lat,lon,kind==='vdo'?3:Math.max(1.5,Math.min(12,fresh(ship.hdopT,10000)&&ship.hdop>0?ship.hdop*1.8:3)),.15);
+    if(sog!=null){ dkVel(sr,sog,cog,.07,.15); if(sr==='ship') DK.rmcT=now; } }
   if(kind==='vdo'){
     const m={lat,lon,sog:sog!=null?sog:0,cog:(cog!=null&&(sog||0)>0.4)?cog:null,acc:-1,t:now};
     const r=smoothFix('ais',m,aisOwnFix); if(!r) return; if(r.cog==null&&aisOwnFix) r.cog=aisOwnFix.cog; aisOwnFix=r;
@@ -1246,7 +1253,7 @@ function setHdg(h,kind){ if(!isFinite(h)) return;
   if(hs==='off'||(hs==='ais'&&kind!=='vdo')||(hs==='nmea'&&kind!=='nmea')||(hs==='phone'&&kind!=='phone')) return;
   // cảm biến điện thoại chỉ là nguồn dự phòng: nhường cho la bàn tàu (NMEA) / AIS Pilot khi còn dữ liệu
   if(kind==='phone'&&hs!=='phone'&&(set.sens.phone===false||(ship.hdgKind&&ship.hdgKind!=='phone'&&fresh(ship.hdgT,3000)))) return;
-  h=((h%360)+360)%360;
+  h=((h%360)+360)%360; if(kind!=='phone') dkHdg(h,kind);
   // làm mượt mũi tàu (la bàn hay rung); quay nhanh > 25° thì theo ngay
   const d=ship.hdg==null||!fresh(ship.hdgT,5000)?999:Math.abs(((h-ship.hdg+540)%360)-180);
   ship.hdg=d>25?h:circMix(ship.hdg,h,0.45); ship.hdgT=Date.now(); ship.hdgKind=kind; nmeaCount.hdg++;
@@ -1290,12 +1297,12 @@ function parseNmea0183(line){ const f=line.split('*')[0].split(','), t=f[0].slic
     case 'GLL': { if(f[6]&&f[6]!=='A') return;
       if(ps==='ALL'||ps==='GLL'){ const lat=nmeaLL(f[1],f[2]), lon=nmeaLL(f[3],f[4]); if(lat!=null&&lon!=null) shipPos(lat,lon,null,null,'gll'); }
       break; }
-    case 'VTG': { if(cs!=='ALL'&&cs!=='VTG') break; const c=num(f[1]), s=num(f[5]); if(s!=null){ ship.sog=s; ship.sogT=now; } if(c!=null){ ship.cog=c; ship.cogT=now; } break; }
+    case 'VTG': { if(cs!=='ALL'&&cs!=='VTG') break; const c=num(f[1]), s=num(f[5]); if(s!=null){ ship.sog=s; ship.sogT=now; } if(c!=null){ ship.cog=c; ship.cogT=now; } if(DK.on&&s!=null&&!fresh(DK.rmcT,3000)) dkVel('ship',s,c,.07,.15); break; }
     case 'HDT': case 'THS': { if(hs!=='ALL'&&hs!=='HDT') break; const h=num(f[1]); if(h!=null&&f[2]!=='V') setHdg(h,'nmea'); break; }
     case 'HDG': { if(hs!=='ALL'&&hs!=='HDG') break; let h=num(f[1]); if(h==null) return; const dv=num(f[2]), vr=num(f[4]);
       if(dv!=null) h+=f[3]==='W'?-dv:dv; if(vr!=null) h+=f[5]==='W'?-vr:vr; else if(ship.magvar!=null) h+=ship.magvar; setHdg(h,'nmea'); break; }
     case 'HDM': { if(hs!=='ALL'&&hs!=='HDM') break; let h=num(f[1]); if(h==null) return; if(ship.magvar!=null) h+=ship.magvar; setHdg(h,'nmea'); break; }
-    case 'ROT': { if(set.sens.rotSrc!=='nmea') break; const r=num(f[1]); if(r!=null&&f[2]!=='V'){ ship.rot=r; ship.rotT=now; ship.rotKind='nmea'; } break; }
+    case 'ROT': { if(set.sens.rotSrc!=='nmea') break; const r=num(f[1]); if(r!=null&&f[2]!=='V'){ dkRot(r,'nmea'); ship.rot=r; ship.rotT=now; ship.rotKind='nmea'; } break; }
     // DPT: độ sâu dưới đầu dò + offset. Offset dương = mặt nước→đầu dò (độ sâu tính từ mặt nước);
     // offset âm = đầu dò→đáy ky (độ sâu DƯỚI KY tàu). Trước đây bỏ qua offset âm → hiện sâu hơn thực tế dưới ky (nguy hiểm).
     case 'DPT': { const d=num(f[1]), o=num(f[2]); if(d!=null){ ship.depth=Math.max(0,d+(o!=null&&isFinite(o)?o:0)); ship.depthT=now; } break; }
@@ -1305,7 +1312,7 @@ function ownAis(r){ const now=Date.now();
   if(r.mmsi&&!set.own.mmsi){ set.own.mmsi=fmtMmsi(r.mmsi); saveSet(); }
   if(r.mmsi) ais.delete(r.mmsi);
   if(r.hdg!=null&&(set.sens.hdgSrc==='ais'||(set.sens.hdgSrc!=='off'&&set.sens.hdgSrc!=='nmea'&&!(ship.hdgKind==='nmea'&&fresh(ship.hdgT,3000))))) setHdg(r.hdg,'vdo');
-  if(r.rot!=null&&set.sens.rotSrc==='nmea'&&!(ship.rotKind==='nmea'&&fresh(ship.rotT,3000))){ ship.rot=r.rot; ship.rotT=now; ship.rotKind='vdo'; }
+  if(r.rot!=null&&set.sens.rotSrc==='nmea'&&!(ship.rotKind==='nmea'&&fresh(ship.rotT,3000))){ dkRot(r.rot,'vdo'); ship.rot=r.rot; ship.rotT=now; ship.rotKind='vdo'; }
   if(r.lat!=null) shipPos(r.lat,r.lon,r.sog!=null?r.sog:null,r.cog!=null?r.cog:null,'vdo'); }
 function satInfo(src){ if(src==='ship') return fresh(ship.satsT,10000)?{n:ship.sats,hdop:fresh(ship.hdopT,10000)?ship.hdop:null}:null;
   if(src==='ais') return null;
@@ -1787,7 +1794,7 @@ function ebBar(){ if(!eb) return; const p=ebPos(), b=$('modebar'); let t='<b>Ch�
     t=`<div style="font-size:21px;font-weight:700;font-variant-numeric:tabular-nums">${fmt3(br)}° · ${fmtNm(d)}</div><div class="note" style="padding:2px 0 0">${a?esc(aisLbl(eb.id,a))+' · ':''}${rl!=null?'mạn '+(rl>=0?'phải ':'trái ')+Math.round(Math.abs(rl))+'° · ':''}${fix.sog>0.5?'chạy '+fmtDurL(d/fix.sog):'tàu đang đứng'}</div>`; }
   b.innerHTML=`<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${t}</div><button class="mini" aria-label="Đóng" onclick="ebClose()">${ic('close')}</button></div>${p&&fix?`<div style="display:flex;gap:8px;margin-top:9px"><button class="b" onclick="const q={lat:eb.lat,lon:eb.lon};ebClose();addWpt(q)">Đánh dấu</button><button class="b p" style="flex:1" onclick="const q={lat:eb.lat,lon:eb.lon};ebClose();startNav('Điểm ngắm',[q])">Đi tới</button></div>`:''}`;
   b.style.display='block'; barMob(); }
-setInterval(()=>{ if(eb) ebBar(); if(set.conn) updConn(); },1000);
+setInterval(()=>{ if(eb) ebBar(); },1000);
 function drawEb(){ const p=ebPos(); if(!p||!fix) return; const a=ll2s(fix.lat,fix.lon), b=ll2s(p.lat,p.lon), R=Math.hypot(a[0]-b[0],a[1]-b[1]);
   ctx.save(); ctx.beginPath(); ctx.arc(a[0],a[1],R,0,7); ctx.strokeStyle='rgba(0,105,92,.65)'; ctx.lineWidth=1.4; ctx.setLineDash([7,6]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
   line([fix,p],'#fff',4.5); line([fix,p],'#00695c',2.2); dot(b[0],b[1],6,'#fff','#00695c'); label(fmt3(bearing(fix,p))+'° · '+fmtNm(distNm(fix,p)),b[0]+11,b[1]-8,'#00594d'); }
@@ -1796,25 +1803,125 @@ function bcrOf(a){ if(!fix||a.lat==null||a.sog==null||!(fix.sog>0.3)||fix.cog==n
   const rx=dl*60*k, ry=(a.lat-fix.lat)*60, oc=fix.cog*D2R, tc=(a.cog!=null&&a.cog<360?a.cog:0)*D2R, vx=a.sog*Math.sin(tc)-fix.sog*Math.sin(oc), vy=a.sog*Math.cos(tc)-fix.sog*Math.cos(oc), hx=Math.sin(oc), hy=Math.cos(oc);
   const cv=hx*vy-hy*vx; if(Math.abs(cv)<0.05) return null; const t=-(hx*ry-hy*rx)/cv; if(!(t>0)||t>3) return null; return {t:t*60,r:hx*(rx+vx*t)+hy*(ry+vy*t)}; }
 const bcrTxt=a=>{ const b=bcrOf(a); return b?(b.r>=0?'Cắt mũi, cách '+fmtNm(b.r):'Qua sau lái, cách '+fmtNm(-b.r))+', sau '+Math.round(b.t)+' phút':null; };
-/* ================= Cập cầu: tốc độ ngang mũi / lái và bóng tàu dự đoán ================= */
-function connCalc(){ if(!fix||fix.hdg==null||!fresh(fix.t,6000)) return null; const O=set.own, L=+O.len||0, moving=fix.sog>=0.1&&fix.cog!=null, th=moving?(fix.cog-fix.hdg)*D2R:0;
-  const u=moving?fix.sog*Math.cos(th):0, v=moving?fix.sog*Math.sin(th):0, r=fix.rot!=null&&isFinite(fix.rot)?fix.rot:null, w=(r||0)*D2R/60, kn=1.943844;
-  return {u,v,r,L,bow:v+w*(L/2-(+O.antX||0))*kn,st:v-w*(L/2+(+O.antX||0))*kn,hdg:fix.hdg}; }
-function updConn(){ const e=$('conn'); if(!e) return; if(!set.conn){ e.style.display='none'; return; } const c=connCalc(), z=x=>Math.abs(x)<0.05?0:x, f=x=>Math.abs(z(x)).toFixed(1);
-  let s; if(!c) s=`<div style="padding:10px 34px 10px 4px;font-size:14px">Cần có GPS và hướng mũi tàu (la bàn) mới tính được tốc độ ngang.</div>`;
-  else { const ar=(x,y)=>{ x=z(x); if(!x) return `<text x="104" y="${y+5}" fill="#a9c4d4" font-size="14">0.0</text>`; const R=x>0, l=Math.min(34,10+Math.abs(x)*22), x0=R?94:46, x1=x0+(R?l:-l), col=R?'#4ade80':'#fb7185';
-      return `<path d="M${x0} ${y}H${x1}M${x1-(R?6:-6)} ${y-5}L${x1} ${y}L${x1-(R?6:-6)} ${y+5}" stroke="${col}" stroke-width="3" fill="none"/><text x="${R?104:36}" y="${y-9}" text-anchor="${R?'start':'end'}" fill="#fff" font-size="17" font-weight="700">${f(x)}</text>`; };
-    const up=z(c.u), k=(y,l,v,n)=>`<text x="150" y="${y}" fill="#8fb3c9" font-size="11.5">${l}</text><text x="150" y="${y+19}" fill="#fff" font-size="19" font-weight="700">${v}<tspan font-size="11.5" font-weight="500" fill="#a9c4d4"> ${n}</tspan></text>`;
-    s=`<svg viewBox="0 0 240 158" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums"><path d="M70 8Q88 30 88 50V148H52V50Q52 30 70 8z" fill="#16557f" stroke="#cfe3ef" stroke-width="2"/>${c.L?ar(c.bow,40)+ar(c.st,132):ar(c.v,90)}
-     <path d="${up?`M70 ${up>0?112:66}V${up>0?70:108}M63 ${up>0?78:100}L70 ${up>0?68:110}L77 ${up>0?78:100}`:''}" stroke="#ffd54a" stroke-width="3" fill="none"/>
-     ${k(22,up<0?'Lùi':'Tiến',f(c.u),'kn')}${k(66,'Mũi tàu',fmt3(c.hdg)+'°','')}${k(110,'Quay',c.r==null?'--':(c.r>=0.3?'▸ ':c.r<=-0.3?'◂ ':'')+Math.abs(c.r).toFixed(1),'°/phút')}</svg>${c.L?'':`<div class="note" style="padding:4px 0 0"><a href="#" style="color:#7cc4ff" onclick="showBoatDims();return false">Nhập chiều dài tàu</a> để tính riêng mũi và lái.</div>`}`; }
-  if(e.dataset.s!==s){ e.dataset.s=s; e.innerHTML=`<button class="x" aria-label="Đóng" onclick="togConn(false)">${ic('close')}</button>`+s; } if(e.style.display!=='block'){ e.style.display='block'; posBanner(); } }
-function togConn(on){ set.conn=!!on; saveSet(); updConn(); updCompassVis(); redraw(); if(on) toast('Số ngang mũi, lái tính từ GPS và la bàn. Chỉ để tham khảo khi cập cầu'); }
+/* ================= Cập cầu: tốc độ ngang mũi / lái và bóng tàu dự đoán =================
+   Bộ ước lượng DK chạy 10 lần/giây, chỉ khi bật Cập cầu. Phần còn lại của app dùng số đã làm êm (trễ vài giây), không hợp lúc cập cầu.
+   - Mũi tàu: con quay cho thay đổi tức thời, la bàn kéo về đúng dần (la bàn máy kéo chậm nên sắt thép, cần cẩu đi qua ít làm lệch).
+   - Tốc độ: lọc Kalman tại TÂM TÀU từ tốc độ + hướng đi thô và vị trí thô, mỗi số đo tính theo sai số của nó, bù cả độ trễ của GPS.
+     Tách phần tốc độ do tàu xoay (con quay × khoảng cách ăng ten), nên tàu vừa xoay là số ở mũi, lái đổi ngay, không phải chờ GPS.
+   - Không dùng gia tốc kế để cộng dồn tốc độ: máy nghiêng 0,1° đã sai 0,017 m/s², bằng cả gia tốc thật của tàu lúc cập cầu. */
+const DK={on:false,t:0}, KN=1.943844, wr=d=>((d%360)+540)%360-180;
+function dkReset(){ Object.assign(DK,{t:0,psi:null,psiKind:null,psiT:0,badT:0,b:0,w:null,wSrc:'',gyT:0,handT:0,rotT:0,rotKind:'',psi0:0,gG:0,gRef:null,gRefT:0,noGyT:0,
+  n:0,e:0,vn:0,ve:0,p11:100,p12:0,p22:4,la0:null,lo0:0,posT:0,velT:0,posRank:0,posRT:0,rej:0,src:null,iv:null,ivT:0,hv:0}); }
+dkReset();
+/* sai số gia tốc (m/s²): tàu lớn ì, tàu nhỏ đổi tốc độ nhanh */
+const dkA=()=>{ const L=+set.own.len||0; return L>0?Math.max(.03,Math.min(.12,2.6/L)):.09; };
+const dkArm=()=>{ const O=set.own, x=+O.antX||0, y=+O.antY||0, a=(DK.psi||0)*D2R, c=Math.cos(a), s=Math.sin(a); return DK.psi==null?[0,0]:[x*c-y*s,x*s+y*c]; };
+const dkW=()=>DK.w==null?0:DK.w*D2R/60;       // rad/giây
+function dkStep(now){ if(!DK.t){ DK.t=now; return; } let dt=(now-DK.t)/1000; if(!(dt>0)) return; if(dt>5){ dkReset(); DK.t=now; return; } DK.t=now;
+  // không có con quay: mũi tàu đi tiếp theo tốc độ quay ước lượng
+  if(DK.psi!=null&&DK.w!=null&&now-DK.gyT>400) DK.psi+=DK.w*dt/60;
+  if(DK.w!=null&&now-Math.max(DK.gyT,DK.rotT,DK.psiT)>4000){ DK.w=null; DK.wSrc=''; }
+  const a=dkW()*dt, c=Math.cos(a), s=Math.sin(a), vn=DK.vn*c-DK.ve*s, ve=DK.vn*s+DK.ve*c;   // tàu quay thì hướng đi quay theo
+  DK.n+=(DK.vn+vn)/2*dt; DK.e+=(DK.ve+ve)/2*dt; DK.vn=vn; DK.ve=ve;
+  const q=dkA()**2*DK.hot; DK.p11+=2*dt*DK.p12+dt*dt*DK.p22+q*dt**3/3; DK.p12+=dt*DK.p22+q*dt*dt/2; DK.p22+=q*dt; }
+DK.hot=1;
+function dkSrc(src){ if(curSrc()!==src) return false; if(DK.src!==src){ DK.src=src; DK.la0=null; DK.hv=0; DK.iv=null; DK.ivT=0; } return true; }
+function dkPos(src,rank,lat,lon,sig,age,now){ if(!DK.on||!dkSrc(src)) return; now=now||Date.now();
+  if(rank<DK.posRank&&now-DK.posRT<3000) return; DK.posRank=rank; DK.posRT=now;      // GGA và RMC của cùng một lần đo: chỉ lấy một
+  dkStep(now); const k=111320, arm=dkArm(), w=dkW(), vN=DK.vn-w*arm[1], vE=DK.ve+w*arm[0];
+  if(DK.la0==null||Math.abs(lat-DK.la0)>.05){ DK.la0=lat; DK.lo0=lon; DK.n=-arm[0]; DK.e=-arm[1]; DK.p11=sig*sig; DK.p12=0; DK.posT=now; return; }
+  const zn=(lat-DK.la0)*k+vN*age-arm[0], ze=(lon-DK.lo0)*k*Math.cos(DK.la0*D2R)+vE*age-arm[1], rn=zn-DK.n, re=ze-DK.e, d=Math.hypot(rn,re);
+  if(d>5*Math.sqrt(DK.p11+sig*sig)+5&&++DK.rej<4) return;
+  if(DK.rej>=4){ DK.n=zn; DK.e=ze; DK.p11=sig*sig; DK.p12=0; DK.rej=0; DK.posT=now; return; } DK.rej=0;
+  const S0=DK.p11+sig*sig, k1=DK.p11/S0, k2=DK.p12/S0; DK.n+=k1*rn; DK.e+=k1*re; DK.vn+=k2*rn; DK.ve+=k2*re; DK.p22-=k2*DK.p12; DK.p12*=1-k1; DK.p11*=1-k1; DK.posT=now; }
+function dkVel(src,sog,cog,sig,age,now){ if(!DK.on||sog==null||!dkSrc(src)) return; now=now||Date.now(); dkStep(now);
+  const w=dkW(), arm=dkArm();
+  if(cog==null){ const an=DK.vn-w*arm[1], ae=DK.ve+w*arm[0], m=Math.hypot(an,ae); if(DK.hv&&m>.01){ if(sog/KN>m){ DK.velT=now; return; } cog=Math.atan2(ae,an)/D2R-w*age/D2R; } else if(sog>.6) return; else { cog=0; sog=0; } sig=Math.max(sig,.07); }   // tàu gần đứng yên GPS không cho hướng đi, chỉ cho độ lớn: hãm tốc độ ước lượng về độ lớn đó, hướng thì theo vị trí
+  const a=cog*D2R+w*age, v=sog/KN, zn=v*Math.cos(a)+w*arm[1], ze=v*Math.sin(a)-w*arm[0], first=!DK.hv;
+  if(DK.ivT){ const i=(now-DK.ivT)/1000; if(i>.03&&i<6) DK.iv=DK.iv==null?i:DK.iv+(i-DK.iv)*.2; } DK.ivT=now;
+  if(first){ DK.vn=zn; DK.ve=ze; DK.p22=sig*sig; DK.p12=0; DK.hv=1; DK.velT=now; return; }
+  const rn=zn-DK.vn, re=ze-DK.ve, S0=DK.p22+sig*sig, z=Math.hypot(rn,re)/Math.sqrt(S0);
+  DK.hot+=((z>2.2?30:z>1.6?6:1)-DK.hot)*(z>1.6?.6:.3);                                 // số đo lệch hẳn dự đoán: tàu đang đổi tốc độ thật (tăng máy, lùi máy), bám nhanh hơn
+  if(z>2.2) DK.p22+=dkA()**2*8;
+  const S1=DK.p22+sig*sig, k2=DK.p22/S1, k1=DK.p12/S1; DK.n+=k1*rn; DK.e+=k1*re; DK.vn+=k2*rn; DK.ve+=k2*re; DK.p11-=k1*DK.p12; DK.p12*=1-k2; DK.p22*=1-k2; DK.velT=now; }
+/* La bàn. tau = số giây để kéo về đúng: la bàn tàu tin nhiều, la bàn máy tin ít */
+function dkHdg(h,kind,now){ if(!DK.on||h==null||!isFinite(h)) return; now=now||Date.now(); dkStep(now); const gy=now-DK.gyT<400&&dkGyOk(now)&&DK.wSrc==='gyro', dt=Math.min(2,(now-DK.psiT)/1000);
+  if(DK.psi==null||DK.psiKind!==kind||now-DK.psiT>8000){ DK.psi=h; DK.psiKind=kind; DK.psiT=DK.psi0=now; DK.badT=0; return; }
+  if(kind!=='phone'){ const f=wr(h-DK.gG);       // con quay có đi cùng la bàn tàu không
+    if(DK.gRef==null||now-DK.gRefT>12000){ DK.gRef=f; DK.gRefT=now; } else if(Math.abs(wr(f-DK.gRef))>(kind==='vdo'?4:2.5)){ DK.gRef=f; DK.gRefT=now; DK.noGyT=now; if(DK.wSrc==='gyro'){ DK.psi=h; DK.w=DK.wOk||0; DK.wSrc='la bàn'; } } else if(DK.wSrc==='gyro'&&now-DK.gRefT>3000) DK.wOk=DK.w; }
+  const e=wr(h-DK.psi); DK.psiT=now; if(!(dt>0)) return;
+  if(Math.abs(e)>25){ if(!DK.badT) DK.badT=now; if(now-DK.badT>(kind==='phone'&&gy?20000:2500)){ DK.psi=h; DK.badT=0; } return; } DK.badT=0;
+  if(gy){ const ph=kind==='phone', tau=ph?(now-DK.psi0<15000?4:25):kind==='vdo'?5:2, x=ph&&now-DK.psi0>=15000?Math.max(-3,Math.min(3,e)):e; DK.psi+=x*(1-Math.exp(-dt/tau));
+    if(!ph||Math.abs(e)<2.5) DK.b=Math.max(-8,Math.min(8,DK.b-x*dt*60/(4*Math.max(tau,8)**2))); }      // la bàn máy lệch hẳn so với con quay: sắt thép ở gần, đừng học theo
+  else { const wn=1/(kind==='phone'?2.2:Math.max(.9,Math.min(3,dt*2))), g1=1-Math.exp(-2*wn*dt), g2=Math.min(1,wn*wn*dt*dt)*60/Math.max(dt,.05); DK.psi+=e*g1;
+    if((set.sens.rotSrc||'nmea')!=='off'&&!(DK.rotKind==='nmea'&&now-DK.rotT<3000)&&!((set.sens.rotSrc==='phone')&&now-DK.gyT<1000)){ DK.w=(DK.w||0)+e*g2; DK.w=Math.max(-900,Math.min(900,DK.w)); DK.wSrc='la bàn'; } } }
+function dkRot(r,kind,now){ if(!DK.on||r==null||!isFinite(r)) return; now=now||Date.now(); const gap=(now-DK.rotT)/1000; if(kind==='vdo'&&(DK.rotKind==='nmea'&&gap<3||DK.psiKind==='nmea')) return; DK.rotT=now; DK.rotKind=kind;
+  if(kind==='vdo'&&DK.wSrc==='la bàn') return; if(now-DK.gyT<400&&dkGyOk(now)) return; dkStep(now); DK.w=DK.w==null||gap>3?r:DK.w+(r-DK.w)*(1-Math.exp(-Math.max(.05,gap)/.5)); DK.wSrc='la bàn tàu'; }
+/* Con quay lệch la bàn tàu là máy đang bị cầm tay xoay: không dùng con quay cho tới khi hai bên khớp lại 10 giây */
+const dkGyOk=now=>!DK.noGyT||now-DK.noGyT>10000;
+const dkHandR=()=>{ const L=+set.own.len||0; return L>=40?300:L>=20?600:1200; };     // °/phút: tàu cỡ đó không thể quay nhanh hơn
+/* Con quay điện thoại, 10 lần/giây. dpsi: góc đã quay từ lần trước (°), dt: giây, jb: độ trôi đã học (°/phút) */
+window.onImu=function(h,dpsi,dt,jb,now){ if(!DK.on) return; now=now||Date.now(); const S0=set.sens, rs=S0.rotSrc||'nmea', hs=S0.hdgSrc||'auto';
+  if(S0.phone===false&&rs!=='phone'&&hs!=='phone') return; dkStep(now);
+  const shipH=ship.hdgKind&&ship.hdgKind!=='phone'&&fresh(ship.hdgT,3000);
+  if(dpsi!=null&&dt>0){ const raw=dpsi/dt*60, r=raw-(jb||0)-DK.b, okSrc=(rs==='nmea'||rs==='phone');
+    DK.gG=wr(DK.gG+r*dt/60); if(Math.abs(raw)>dkHandR()) DK.handT=now; const hand=now-DK.handT<2000&&DK.handT;
+    if(hand&&!shipH){ DK.psi+=dpsi; DK.w=null; DK.wSrc=''; }          // máy bị xoay: mũi tàu vẫn theo máy, nhưng góc quay đó không phải của tàu
+    const use=okSrc&&dkGyOk(now)&&!hand;
+    if(use){ DK.gyT=now; if(DK.psi!=null) DK.psi+=r*dt/60; const d=DK.w==null?0:r-DK.w, ad=Math.abs(d), tau=ad>8?.35:ad>4?.7:1.2;
+      DK.w=DK.w==null||DK.wSrc!=='gyro'?r:DK.w+d*(1-Math.exp(-dt/tau)); DK.wSrc='gyro'; } }
+  if(h!=null&&hs!=='off'&&(hs==='phone'||(hs==='auto'&&!shipH&&S0.phone!==false))) dkHdg(((h+(+S0.hdgOfs||0))%360+360)%360,'phone',now); };
+/* Kết quả tại thời điểm now. u: tiến, v: ngang (dương = sang phải) của tâm tàu, kn; sb: sai số ngang ở mũi/lái */
+function dkOut(now){ if(!DK.on||!DK.hv||DK.psi==null||set.sens.hdgSrc==='off') return null; now=now||Date.now(); if(now-Math.max(DK.velT,DK.velT?DK.posT:0)>6000||now-DK.psiT>8000) return null; dkStep(now);
+  const a=DK.psi*D2R, c=Math.cos(a), s=Math.sin(a), u=DK.vn*c+DK.ve*s, v=-DK.vn*s+DK.ve*c, L=+set.own.len||0, w=dkW(), ps=phoneSens;
+  const sPsi=DK.psiKind==='phone'?Math.max(3,ps.acc<=1?12:0,Math.min(20,ps.accDeg>0?ps.accDeg:7)):1.5, sW=(DK.wSrc==='gyro'?1.5:DK.wSrc==='la bàn tàu'?1:DK.w==null?20:DK.psiKind==='phone'?7:3)*D2R/60;
+  const s1=Math.sqrt(DK.p22+.0009), s2=Math.abs(u)*sPsi*D2R, s3=sW*L/2;
+  return {u:u*KN,v:v*KN,r:DK.w,L,bow:(v+w*L/2)*KN,st:(v-w*L/2)*KN,hdg:(DK.psi%360+360)%360,sb:Math.hypot(s1,s2,s3)*KN,why:s2>s1&&s2>s3?'hdg':s3>s1?'rot':'gps',
+    lat:DK.la0==null?null:DK.la0+DK.n/111320,lon:DK.la0==null?null:DK.lo0+DK.e/111320/Math.cos(DK.la0*D2R),old:now-DK.velT>2500}; }
+/* fix để vẽ tàu: vị trí và mũi tàu chạy liên tục theo bộ ước lượng, không nhảy từng giây */
+function dkFix(){ if(!fix||!DK.on) return fix; const c=dkOut(); if(!c||c.lat==null) return fix; const m=dkArm(); const f={...fix,lat:c.lat+m[0]/111320,lon:c.lon+m[1]/111320/Math.cos(c.lat*D2R),hdg:c.hdg};
+  return distNm(f,fix)*1852>60?{...fix,hdg:c.hdg}:f; }
+/* Chưa đủ dữ liệu cho bộ ước lượng thì tạm dùng số thường */
+function connCalc(){ const d=dkOut(); if(d) return d; if(!fix||fix.hdg==null||!fresh(fix.t,6000)) return null; const O=set.own, L=+O.len||0, moving=fix.sog>=0.4&&fix.cog!=null, th=moving?(fix.cog-fix.hdg)*D2R:0;
+  const u=moving?fix.sog*Math.cos(th):0, r=fix.rot!=null&&isFinite(fix.rot)?fix.rot:null, w=(r||0)*D2R/60, ax=+O.antX||0, v=(moving?fix.sog*Math.sin(th):0)-w*ax*KN, k=1/60/1852, a=fix.hdg*D2R, ay=+O.antY||0;
+  return {u,v,r,L,bow:v+w*L/2*KN,st:v-w*L/2*KN,hdg:fix.hdg,lat:fix.lat-(ax*Math.cos(a)-ay*Math.sin(a))*k,lon:fix.lon-(ax*Math.sin(a)+ay*Math.cos(a))*k/Math.cos(fix.lat*D2R)}; }
+/* Khung số: dựng một lần rồi chỉ đổi số, vì vẽ lại cả khung 10 lần/giây thì bấm nút Đóng sẽ trượt */
+let connShown={}, connTxtT=0;
+const connNum=(k,x,st)=>{ const o=connShown[k]; if(o==null||Math.abs(x-o)>st*.7) connShown[k]=Math.round(x/st)*st; return connShown[k]; };   // số chỉ đổi khi lệch hẳn, khỏi nhấp nháy giữa hai số
+function connBuild(e){ const k=(y,id)=>`<text x="150" y="${y}" fill="#8fb3c9" font-size="11.5" id="cn-${id}l"></text><text x="150" y="${y+19}" fill="#fff" font-size="19" font-weight="700"><tspan id="cn-${id}"></tspan><tspan font-size="11.5" font-weight="500" fill="#a9c4d4" id="cn-${id}n"></tspan></text>`;
+  const ar=(id,y)=>`<path id="cn-${id}p" data-y="${y}" stroke-width="3" fill="none"/><text id="cn-${id}t" y="${y-9}" fill="#fff" font-size="17" font-weight="700"></text>`;
+  e.innerHTML=`<button class="x" aria-label="Đóng" onclick="togConn(false)">${ic('close')}</button><div id="cn-no" style="padding:10px 34px 10px 4px;font-size:14px"></div><svg id="cn-svg" viewBox="0 0 240 158" font-family="system-ui,Roboto,sans-serif" style="font-variant-numeric:tabular-nums"><path d="M70 8Q88 30 88 50V148H52V50Q52 30 70 8z" fill="#16557f" stroke="#cfe3ef" stroke-width="2"/>${ar('b',40)}${ar('s',132)}${ar('m',90)}<path id="cn-up" stroke="#ffd54a" stroke-width="3" fill="none"/>${k(22,'u')}${k(66,'h')}${k(110,'r')}</svg><div id="cn-q"></div>`; connShown={}; }
+function updConn(){ const e=$('conn'); if(!e) return; if(!set.conn){ e.style.display='none'; return; } if(!$('cn-svg')) connBuild(e);
+  const c=connCalc(), set1=(id,p,v)=>{ const x=$(id); if(p==='t'){ if(x.textContent!==v) x.textContent=v; } else if(x.getAttribute(p)!==String(v)) x.setAttribute(p,v); };
+  $('cn-no').style.display=c?'none':''; $('cn-svg').style.display=c?'block':'none'; $('cn-q').style.display=c?'':'none';
+  if(!c) set1('cn-no','t',!fix||!fresh(fix.t,6000)?'Đang mất GPS, chưa tính được.':'Cần có GPS và hướng mũi tàu (la bàn) mới tính được tốc độ ngang.');
+  else { const now=Date.now(), tx=now-connTxtT>=190; if(tx) connTxtT=now;
+    const ar=(id,x,on)=>{ const p=$('cn-'+id+'p'), t=$('cn-'+id+'t'); p.style.display=t.style.display=on?'':'none'; if(!on) return; const y=+p.dataset.y, ax=Math.abs(x), R=x>0, l=Math.min(34,8+ax*24), x0=R?94:46, x1=x0+(R?l:-l), col=R?'#4ade80':'#fb7185';
+      set1('cn-'+id+'p','d',ax<.03?'':`M${x0} ${y}H${x1.toFixed(1)}M${(x1-(R?6:-6)).toFixed(1)} ${y-5}L${x1.toFixed(1)} ${y}L${(x1-(R?6:-6)).toFixed(1)} ${y+5}`); set1('cn-'+id+'p','stroke',col);
+      if(tx){ const v=Math.abs(connNum(id,x,.1)), z=v<.05; set1('cn-'+id+'t','t',v.toFixed(1)); set1('cn-'+id+'t','x',R||z?104:36); set1('cn-'+id+'t','text-anchor',R||z?'start':'end'); set1('cn-'+id+'t','fill',z?'#a9c4d4':'#fff'); } };
+    ar('b',c.bow,c.L>0); ar('s',c.st,c.L>0); ar('m',c.v,!(c.L>0));
+    const up=Math.abs(c.u)<.05?0:c.u; set1('cn-up','d',up?`M70 ${up>0?112:66}V${up>0?70:108}M63 ${up>0?78:100}L70 ${up>0?68:110}L77 ${up>0?78:100}`:'');
+    if(tx){ const u=connNum('u',c.u,.1), r=c.r==null?null:connNum('r',c.r,Math.abs(c.r)>=10?1:.5);
+      set1('cn-ul','t',u<-.04?'Lùi':'Tiến'); set1('cn-u','t',Math.abs(u).toFixed(1)); set1('cn-un','t',' kn'); set1('cn-hl','t','Mũi tàu'); const h=fmtDeg1(c.hdg); set1('cn-h','t',h);
+      set1('cn-rl','t','Quay'); set1('cn-r','t',r==null?'--':(r>=.5?'▸ ':r<=-.5?'◂ ':'')+Math.abs(r).toFixed(Math.abs(r)>=10?0:1)); set1('cn-rn','t',' °/phút');
+      const q=$('cn-q'); let s=c.L?'':'<a href="#" onclick="showBoatDims();return false">Nhập chiều dài tàu</a> để tính riêng mũi và lái.<br>';
+      if(c.sb!=null){ const sb=connNum('sb',Math.max(.1,c.sb),.1), g=DK.src==='ship'?'GPS tàu':DK.src==='ais'?'GPS AIS':'GPS máy', hz=DK.iv?1/DK.iv:0;
+        s+=`<i class="sd ${c.old||sb>.35?'r':sb>.15?'y':'g'}"></i>Sai số khoảng ±${sb.toFixed(1)} kn · ${c.old?'<b>GPS đang chậm</b>':g+(hz>=1.5?' '+Math.round(hz)+' lần/giây':'')}${DK.wSrc==='gyro'?' · con quay':''} · ${DK.psiKind==='phone'?'la bàn máy':'la bàn tàu'}`;
+        if(now-DK.handT<2500) s+='<br><b style="color:#ffd54a">Đặt máy cố định trên tàu, đừng cầm tay.</b>';
+        else if(c.why==='hdg'&&sb>.25&&DK.psiKind==='phone') s+='<br><a href="#" onclick="showCompassCal(null);return false">Chỉnh la bàn máy</a> để số ngang đúng hơn.'; }
+      if(q.dataset.s!==s){ q.dataset.s=s; const h0=e.offsetHeight; q.innerHTML=s; if(e.offsetHeight!==h0) posBanner(); } } }
+  if(e.style.display!=='block'){ e.style.display='block'; posBanner(); } }
+/* Bật/tắt nhịp nhanh: GPS nhanh hết mức máy cho, cảm biến 10 lần/giây, dữ liệu NMEA không gom */
+let dkTimer=null, dkDraw=0;
+function dkMode(){ const on=!!set.conn; if(on===DK.on) return; DK.on=on; clearInterval(dkTimer); dkTimer=null; if(NA&&NA.dockMode) try{ NA.dockMode(on); }catch(e){}
+  if(!on) return; dkReset(); DK.hot=1; DK.t=Date.now(); connShown={};
+  dkTimer=setInterval(()=>{ if(document.hidden) return; updConn(); if(Date.now()-dkDraw>=190){ dkDraw=Date.now(); if(fix){ redraw(); if(set.mapOrient==='head') syncCompassAndRot(); } } },100); }
+function togConn(on){ set.conn=!!on; saveSet(); dkMode(); updConn(); updCompassVis(); redraw(); if(on) toast('Đặt máy cố định trên tàu. Số ngang mũi, lái chỉ để tham khảo khi cập cầu'); }
 /* Bóng tàu sau 1, 2, 3 phút nếu giữ nguyên tốc độ và tốc độ quay */
-function drawGhost(){ const c=connCalc(); if(!c||!c.L||!(set.own.beam>0)||Math.hypot(c.u,c.v)<0.2) return; const O=set.own, mpp=40075016.686*Math.cos(fix.lat*D2R)/scale(), Lp=O.len/mpp, B=Math.max(3,O.beam/mpp); if(Lp<14) return;
-  let la=fix.lat, lo=fix.lon, h=c.hdg; const dt=5, rr=Math.max(-90,Math.min(90,c.r||0));
+function drawGhost(){ const c=connCalc(); if(!c||!c.L||c.lat==null||!(set.own.beam>0)||Math.hypot(c.u,c.v)<0.2&&Math.abs(c.r||0)<4) return; const O=set.own, mpp=40075016.686*Math.cos(c.lat*D2R)/scale(), Lp=O.len/mpp, B=Math.max(3,O.beam/mpp); if(Lp<14) return;
+  let la=c.lat, lo=c.lon, h=c.hdg; const dt=5, rr=Math.max(-90,Math.min(90,c.r||0));
   for(let s=dt;s<=180;s+=dt){ h+=rr*dt/60; const a=h*D2R, n=(c.u*Math.cos(a)-c.v*Math.sin(a))*dt/3600, e=(c.u*Math.sin(a)+c.v*Math.cos(a))*dt/3600; la+=n/60; lo+=e/60/Math.cos(la*D2R);
-    if(s%60) continue; const [x,y]=ll2s(la,lo), cx=-((O.antY||0)/mpp), cy=(O.antX||0)/mpp, bw=Math.min(Lp*.28,B*.85); ctx.save(); ctx.translate(x,y); ctx.rotate((h-mapRotDeg)*D2R); ctx.beginPath(); ctx.moveTo(cx,cy-Lp/2); ctx.lineTo(cx+B/2,cy-Lp/2+bw); ctx.lineTo(cx+B/2,cy+Lp/2); ctx.lineTo(cx-B/2,cy+Lp/2); ctx.lineTo(cx-B/2,cy-Lp/2+bw); ctx.closePath();
+    if(s%60) continue; const [x,y]=ll2s(la,lo), bw=Math.min(Lp*.28,B*.85); ctx.save(); ctx.translate(x,y); ctx.rotate((h-mapRotDeg)*D2R); ctx.beginPath(); ctx.moveTo(0,-Lp/2); ctx.lineTo(B/2,-Lp/2+bw); ctx.lineTo(B/2,Lp/2); ctx.lineTo(-B/2,Lp/2); ctx.lineTo(-B/2,-Lp/2+bw); ctx.closePath();
     ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.stroke(); ctx.strokeStyle='#6a1b9a'; ctx.lineWidth=1.6; ctx.stroke(); ctx.restore(); label(s/60+"'",x+B/2+5,y+4,'#6a1b9a'); } }
 /* Vòng cự ly: ringNm = 0 là tự chọn theo mức phóng */
 const ringNmNow=mpp=>{ if(set.own.ringNm>0) return set.own.ringNm; const st=[.05,.1,.25,.5,1,2,3,6,12,24,48]; return st.find(s=>s*1852/mpp>=78)||96; };

@@ -48,5 +48,6 @@ final class RotFilter {
         else if (Math.abs(slow - shown) >= Math.max(STEP, a * 0.06)) { shown = Math.rint(slow); sinceShow = 0; }
     }
     double value() { return shown; }
+    double bias() { return bias; }
     void reset() { have = false; slow = fast = mean = var = calm = shown = ht = sinceShow = 0; hn = 0; learnt = HIST; java.util.Arrays.fill(past, bias); }     // giữ lại bias đã học
 }

@@ -205,11 +205,20 @@ public class MainActivity extends Activity implements LocationListener {
     android.location.GnssStatus.Callback gnssCb;
     long lastSatMs = 0;
 
+    // Cập cầu: GPS nhanh hết mức máy cho, cảm biến 10 lần/giây, dữ liệu NMEA không gom chờ
+    boolean dock = false;
+    void setDock(boolean on) {
+        if (dock == on) return;
+        dock = on;
+        if (psens != null) psens.setFast(on);
+        if (gpsOn && lm != null) try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, on ? 0 : 1000, 0, this, Looper.getMainLooper()); } catch (Exception ignored) {}   // cùng một bộ nghe: đăng ký lại là thay nhịp cũ
+    }
+
     void startGps() {
         if (gpsOn || lm == null) return;
         try {
             // đăng ký cả khi GPS đang tắt: người dùng bật lên là nhận vị trí ngay, không phải mở lại app
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, dock ? 0 : 1000, 0, this, Looper.getMainLooper());
             gpsOn = true;
             if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) toast("Hãy bật GPS (Vị trí) trong cài đặt điện thoại");
             // số vệ tinh đang dùng / thấy được (hiển thị cạnh toạ độ)
@@ -280,7 +289,10 @@ public class MainActivity extends Activity implements LocationListener {
         if (psens != null) psens.setLocation(l.getLatitude(), l.getLongitude(), l.hasAltitude() ? l.getAltitude() : 0);
         js("window.onGps&&onGps(" + l.getLatitude() + "," + l.getLongitude() + ","
                 + (l.hasSpeed() ? l.getSpeed() : -1) + "," + (l.hasBearing() ? l.getBearing() : -1) + ","
-                + (l.hasAccuracy() ? l.getAccuracy() : -1) + "," + l.getTime() + ")");
+                + (l.hasAccuracy() ? l.getAccuracy() : -1) + "," + l.getTime() + ","
+                + (android.os.SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 1000000 + ","
+                + (android.os.Build.VERSION.SDK_INT >= 26 && l.hasSpeedAccuracy() ? l.getSpeedAccuracyMetersPerSecond() : -1) + ","
+                + (android.os.Build.VERSION.SDK_INT >= 26 && l.hasBearingAccuracy() ? l.getBearingAccuracyDegrees() : -1) + ")");
     }
     @Override public void onStatusChanged(String p, int s, Bundle e) {}
     @Override public void onProviderEnabled(String p) { if (LocationManager.GPS_PROVIDER.equals(p)) toast("Đã bật GPS, đang dò vệ tinh…"); }
@@ -1163,7 +1175,7 @@ public class MainActivity extends Activity implements LocationListener {
             if (nmeaPending) return;
             nmeaPending = true;
         }
-        ui.postDelayed(nmeaFlush, 200);
+        ui.postDelayed(nmeaFlush, dock ? 30 : 200);
     }
 
     // ---------- cầu nối JavaScript ----------
@@ -1194,6 +1206,7 @@ public class MainActivity extends Activity implements LocationListener {
 
         @JavascriptInterface public void sensorStart() { ui.post(() -> { if (psens != null) psens.start(); }); }
         @JavascriptInterface public void sensorStop() { ui.post(() -> { if (psens != null) psens.stop(); }); }
+        @JavascriptInterface public void dockMode(final boolean on) { ui.post(() -> setDock(on)); }
         @JavascriptInterface public String sensorInfo() { return psens != null ? psens.info() : "{}"; }
         /** Vị trí từ GPS tàu/AIS để tính độ lệch từ khi máy không có GPS riêng. */
         @JavascriptInterface public void sensorLoc(double lat, double lon) { if (psens != null) psens.setLocation(lat, lon, 0); }
