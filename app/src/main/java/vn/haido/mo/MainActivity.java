@@ -1228,6 +1228,14 @@ public class MainActivity extends Activity implements LocationListener {
 
         @JavascriptInterface public void aisDisconnect() { stopAis(); aisStatus("Đã ngắt"); }
 
+        /** Mở bảng chia sẻ của Android (Zalo, tin nhắn, email…). */
+        @JavascriptInterface public void shareText(final String text) {
+            ui.post(() -> {
+                try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Chia sẻ vị trí")); }
+                catch (Exception e) { toast("Không mở được bảng chia sẻ"); }
+            });
+        }
+
         @JavascriptInterface public void openUrl(final String url) {
             if (url == null || !(url.startsWith("https://") || url.startsWith("http://") || url.startsWith("tel:"))) return;
             ui.post(() -> {

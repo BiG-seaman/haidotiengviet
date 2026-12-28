@@ -10,7 +10,7 @@ CÀI ĐẶT
 - Cần Windows 10 hoặc 11 (64-bit). Nếu máy thiếu Microsoft WebView2, bộ cài tự tải và cài thêm (cần mạng).
 
 HẢI ĐỒ
-- Chức năng > Hải đồ > Thêm tệp hải đồ trong máy: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
+- Nút Hải đồ > Thêm tệp hải đồ trong máy: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
 - Các dạng đọc được:
   * MBTiles (.mbtiles) – SAS Planet, MOBAC, QGIS...
   * BSB/KAP (.kap) – hải đồ raster NOAA, UKHO, hải đồ quét có toạ độ. Lần đầu mở mỗi tệp
@@ -19,7 +19,7 @@ HẢI ĐỒ
 - Trên máy tính, tệp được dùng ngay tại chỗ, KHÔNG chép. Đừng di chuyển hay xoá tệp gốc.
   Nút "Xoá" trong app chỉ gỡ tệp khỏi danh sách.
 
-GPS, AIS VÀ THIẾT BỊ NGOẠI VI (Chức năng > Cài đặt > Kết nối thiết bị)
+GPS, AIS VÀ THIẾT BỊ NGOẠI VI (Cài đặt > Kết nối thiết bị)
 - Có thể bật nhiều kết nối cùng lúc (giống OpenCPN), ví dụ GPS qua cổng COM + AIS qua Wi-Fi.
 - Bấm "Thêm kết nối", chọn loại:
   1) Cổng COM (dây USB / RS232): chọn cổng, chọn tốc độ baud (GPS thường 4800, AIS 38400,
@@ -33,18 +33,27 @@ GPS, AIS VÀ THIẾT BỊ NGOẠI VI (Chức năng > Cài đặt > Kết nối t
 - Cài đặt AIS (trong mục Tàu AIS): MMSI tàu mình, vòng cự ly, độ dài vectơ dự đoán, thời gian
   đánh dấu/xoá tàu mất tín hiệu, chỉ cảnh báo va trong phạm vi, bỏ qua tàu neo.
 
-TÌM TÀU, LỌC VÀ MÀU TÀU AIS (Chức năng > Cài đặt > Tàu AIS)
+TÌM TÀU, LỌC VÀ MÀU TÀU AIS (Cài đặt > Tàu AIS)
 - Tìm tàu: gõ vài chữ của tên, vài số của MMSI hoặc hô hiệu (chỉ trong các tàu AIS đang bắt được sóng).
 - Lọc hiển thị: tắt bớt loại tàu, ví dụ tàu cá. Tàu đang ẩn vẫn được canh đâm va, có nguy cơ là tự hiện lại.
 - Màu mục tiêu: chọn màu cho từng loại tàu.
 
-NHẬT KÝ CHUYẾN ĐI (Chức năng > Nhật ký)
+CÔNG CỤ MỚI
+- Chế độ Ngoài khơi / Vào cảng / Neo đậu: mỗi chế độ nhớ ngưỡng báo động, vạch hướng, vòng cự ly riêng.
+- Phương vị từ tàu: bấm vào chỗ hoặc tàu AIS cần ngắm, số tự cập nhật khi tàu chạy.
+- Lịch trình (dấu ba chấm ở tuyến): giờ tới từng điểm, góc rẽ, gió sóng lúc tới, tốc độ cần chạy để tới đúng giờ.
+- Cập cầu: tốc độ ngang ở mũi và lái, bóng tàu sau 1, 2, 3 phút. Cần la bàn và kích thước tàu.
+- Màn hình ngày / chạng vạng / đêm đỏ: nút ở góc trên bên phải.
+- Cài đặt có ô tìm: gõ neo, cpa, dầu, đêm…
+- Sao lưu, chuyển máy: một tệp chứa điểm, tuyến, vết, nhật ký và cài đặt.
+
+NHẬT KÝ CHUYẾN ĐI (Công cụ > Nhật ký)
 - Tự ghi khi tàu chạy từ 1 kn: giờ đi, giờ đến, quãng đường, giờ chạy, dầu, vị trí, sự kiện.
 - Nhập mức tiêu thụ dầu (lít/giờ) một lần để tính dầu. Nhập số lít thực tế khi đổ dầu để báo cáo chính xác.
 - Chọn giữ 7, 30 hoặc 365 ngày. Quá hạn tự xoá và không lấy lại được.
 - Xuất báo cáo: tệp Excel, hoặc mở trong trình duyệt để in / lưu PDF.
 
-BẢN ĐỒ GIÓ, SÓNG KHÔNG CẦN MẠNG (Chức năng > Thời tiết > Xem trên hải đồ)
+BẢN ĐỒ GIÓ, SÓNG KHÔNG CẦN MẠNG (Công cụ > Thời tiết > Xem trên hải đồ)
 - Có mạng là chương trình tự tải dự báo 7 ngày của NOAA cho Biển Đông (khoảng 1 MB mỗi lần).
 - Chọn Gió, Sóng hoặc Khí áp, kéo thanh thời gian, bấm vào chỗ nào xem số liệu chỗ đó.
 - Giờ đã qua tự xoá, hết 7 ngày xoá cả gói.

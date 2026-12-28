@@ -831,7 +831,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(204)
             if p == "/api/import_gpx":
                 with DIALOG_LOCK:
-                    r = dialog("open", False, ["GPX (*.gpx)", "Tất cả (*.*)"])
+                    r = dialog("open", False, ["GPX hoặc sao lưu (*.gpx;*.json)", "Tất cả (*.*)"])
                 if not r:
                     return self.send(200, b"")
                 return self.send(200, open(r[0], "rb").read())
@@ -849,14 +849,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 name = q.get("name", "bao-cao.xlsx")
                 ext = os.path.splitext(name)[1] or ".xlsx"
                 with DIALOG_LOCK:
-                    path = dialog("save", False, ["Excel (*%s)" % ext], name)
+                    path = dialog("save", False, ["%s (*%s)" % ("Excel" if ext == ".xlsx" else "Sao lưu", ext)], name)
                 if not path:
                     return self.send(200, b"")
                 if not path.lower().endswith(ext):
                     path += ext
                 with open(path, "wb") as f:
                     f.write(base64.b64decode(b))
-                return self.send(200, ("Đã lưu báo cáo: " + path).encode("utf-8"))
+                return self.send(200, ("Đã lưu tệp: " + path).encode("utf-8"))
             if p == "/api/print_html":       # mở báo cáo trong trình duyệt để in / lưu PDF
                 safe = re.sub(r"[^\w-]+", "_", q.get("name", "bao-cao")) or "bao-cao"
                 path = os.path.join(tempfile.gettempdir(), safe + ".html")
