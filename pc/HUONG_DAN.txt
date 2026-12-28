@@ -10,7 +10,9 @@ CÀI ĐẶT
 - Cần Windows 10 hoặc 11 (64-bit). Nếu máy thiếu Microsoft WebView2, bộ cài tự tải và cài thêm (cần mạng).
 
 HẢI ĐỒ
-- Nút Hải đồ > Thêm tệp hải đồ trong máy: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
+- Nút Hải đồ > Chọn thư mục: chương trình tự tìm và thêm mọi hải đồ trong thư mục đó, kể cả thư mục con.
+  Sau này thêm tệp mới vào thư mục thì chọn lại, tệp đã có được bỏ qua.
+- Nút Hải đồ > Chọn từng tệp: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
 - Các dạng đọc được:
   * MBTiles (.mbtiles) – SAS Planet, MOBAC, QGIS...
   * BSB/KAP (.kap) – hải đồ raster NOAA, UKHO, hải đồ quét có toạ độ. Lần đầu mở mỗi tệp

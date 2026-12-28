@@ -578,7 +578,7 @@ const ICO={
  key:'<circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8.5-8.5M16 7.5l2.5 2.5"/>',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/>',
  follow:'<circle cx="12" cy="12" r="6"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
- menu:'<path d="M4 7h16M4 12h16M4 17h16"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>', plus:'<path d="M12 5v14M5 12h14"/>', folder:'<path d="M3.5 18V6.500a2 2 0 0 1 2-2h4l2.200 2.500h6.800a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', minus:'<path d="M5 12h14"/>',
  more:'<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></g>',
  back:'<path d="M15 5l-7 7 7 7"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>', next:'<path d="m9 5 7 7-7 7"/>',
  trash:'<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5"/>',
@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.38';
+const APP_VER='1.39';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -2059,20 +2059,23 @@ function checkAnchor(){ if(!anchor||!fix) return; const d=distNm(anchor,fix)*185
 
 /* ================= Hải đồ (MBTiles, KAP, SQLiteDB) ================= */
 function refreshCharts(){ try{ charts = NA ? JSON.parse(NA.listCharts()) : []; }catch(e){ charts=[]; } redraw(); }
-window.onChartsChanged=function(newId){ refreshCharts(); if(newId){ set.charts[newId]=true; saveSet(); const c=charts.find(c=>c.id===newId); if(c){ if(c.bounds) fitBounds(c.bounds); if(S.zoom<c.minzoom){ S.zoom=c.minzoom; redraw(); } } } if($('panel').style.display==='flex'&&$('panel').dataset.t==='Hải đồ') showLayers(); };
+let chT=0;   // thêm cả thư mục báo thay đổi hàng trăm lần: gộp lại, mỗi 0,4 giây vẽ một lần
+window.onChartsChanged=function(newId){ if(!newId){ if(!chT) chT=setTimeout(()=>{ chT=0; chartsRefresh(); },400); return; } chartsRefresh(newId); };
+function chartsRefresh(newId){ refreshCharts(); if(newId){ set.charts[newId]=true; saveSet(); const c=charts.find(c=>c.id===newId); if(c){ if(c.bounds) fitBounds(c.bounds); if(S.zoom<c.minzoom){ S.zoom=c.minzoom; redraw(); } } } if($('panel').style.display==='flex'&&$('panel').dataset.t==='Hải đồ'){ const l=$('chlist'), st=l?l.scrollTop:0; showLayers(); if($('chlist')) $('chlist').scrollTop=st; } }
 window.onImportProgress=function(pct,name){ toast('Đang chèn '+name+'… '+pct+'%'); };
 window.onToast=toast;
 function showLayers(){ const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
   const sw=(l,sub,on,f)=>`<div class="cg-row"><div class="lbl">${l}${sub?`<small>${sub}</small>`:''}</div>${tgHtml(on,f)}</div>`;
-  openPanel('Hải đồ',`<div class="mgl" style="margin-top:4px">Hải đồ trong máy</div><div class="card-grp">`+
+  openPanel('Hải đồ',`<div class="mgl" style="margin-top:4px;display:flex;align-items:center;gap:8px"><span style="flex:1">Hải đồ trong máy${oc.length>1?' ('+oc.length+')':''}</span>${oc.length>4?`<button class="mini" onclick="chartsAll(true)">Bật hết</button><button class="mini" onclick="chartsAll(false)">Tắt hết</button>`:''}</div><div class="card-grp" id="chlist"${oc.length>6?' style="max-height:42vh;overflow:auto"':''}>`+
   (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${c.format==='pbf'?'Dạng vector, chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
-  <div class="grid"><button class="b" style="grid-column:span 2" onclick="pickChart()">${ic('plus')}Thêm tệp hải đồ trong máy</button></div>
+  <div class="grid"><button class="b p" onclick="pickFolder()">${ic('folder')}Chọn thư mục</button><button class="b" onclick="pickChart()">${ic('plus')}Chọn từng tệp</button></div>
+  <p class="note" style="margin:0 2px">Chọn thư mục: app tự tìm và thêm mọi hải đồ, kể cả trong thư mục con.${PC?'':' Android không cho chọn thẳng thư mục Tải về hay bộ nhớ gốc, hãy để hải đồ trong một thư mục riêng.'}</p>
   <div class="mgl">Tải từ kho</div><div class="grid" id="drvcats" style="padding-top:0">${drvCatsHtml()}</div>
   <div class="mgl">Lớp nền trực tuyến</div><div class="card-grp">${sw('Bản đồ OpenStreetMap','',set.osm,'set.osm=this.checked;saveSet();redraw()')}${sw('Phao tiêu, đèn biển','OpenSeaMap',set.sea,'set.sea=this.checked;saveSet();redraw()')}</div>
   <details class="more"><summary>Hướng dẫn</summary><div class="note" style="padding-top:0">
   Lớp nền trực tuyến cần mạng ở lần xem đầu, sau đó dùng lại được khi ra khơi.<br><br>
   Tải từ kho nên dùng Wi‑Fi. Mất sóng giữa chừng thì bấm lại để tải tiếp, tệp đã có sẽ được bỏ qua.<br><br>
-  Tệp thêm được: <b>MBTiles</b>, <b>KAP/BSB</b> (hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (RMaps, OsmAnd). ${PC?'Giữ phím Ctrl để chọn nhiều tệp. Tệp được dùng tại chỗ, đừng di chuyển hay xoá tệp gốc.':'Nhấn giữ một tệp rồi chạm thêm để chọn nhiều tệp. Chèn xong có thể xoá tệp gốc.'}<br><br>
+  Tệp thêm được: <b>MBTiles</b>, <b>KAP/BSB</b> (hải đồ quét như OpenCPN, NOAA), <b>SQLiteDB</b> (RMaps, OsmAnd). ${PC?'Giữ phím Ctrl để chọn nhiều tệp. Tệp được dùng tại chỗ, đừng di chuyển hay xoá tệp gốc. Thêm tệp mới vào thư mục thì chọn lại thư mục đó, tệp đã có được bỏ qua.':'App chép hải đồ vào bộ nhớ riêng, thêm xong có thể xoá tệp gốc cho đỡ tốn chỗ. Thêm tệp mới vào thư mục thì chọn lại thư mục đó, tệp đã có được bỏ qua.'}<br><br>
   Hải đồ ở trên vẽ đè lên hải đồ ở dưới. App tự xếp hải đồ chi tiết lên trên.${set.chartOrder?' <a href="#" onclick="autoOrder();return false" style="color:#7cc4ff">Xếp lại tự động</a>':''}</div></details>
   ${PC?`<div class="grid"><button class="b" onclick="splitAsk()">Chia nhỏ tệp hải đồ lớn</button></div>`:''}`); drvLoadCats(); }
 function chartMenu(id){ const l=orderedCharts().reverse(), i=l.findIndex(c=>c.id===id), c=l[i]; if(!c) return;
@@ -2131,9 +2134,32 @@ function splitAsk(){ modalCb=null;
 window.onSplitProgress=function(a,b,t){ const pct=b?Math.floor(a*100/b):0; const bx=$('dlbox');
   bx.innerHTML=`<div style="flex:1"><b>${esc(t)}</b><div style="height:5px;background:#24465c;border-radius:3px;margin-top:5px"><div style="height:5px;width:${pct}%;background:#ffb74d;border-radius:3px"></div></div></div><button class="b r" style="padding:6px 10px" onclick="NA.splitCancel()">Dừng</button>`; bx.style.display='flex'; };
 window.onSplitDone=function(m){ $('dlbox').style.display='none'; toast(m); };
+/* ---- Thêm cả thư mục hải đồ ---- */
+let fldBusy=false;
+function pickFolder(){ if(!NA||!NA.pickChartFolder) return toast('Chỉ dùng được trong app'); if(fldBusy||drvBusy) return toast(fldBusy?'Đang thêm hải đồ, vui lòng đợi…':'Đang tải hải đồ, xong rồi hãy chọn thư mục'); NA.pickChartFolder(); }
+function fldBox(txt,pct){ const b=$('dlbox'), was=b.style.display; b.innerHTML=`<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(txt)}</div>${pct!=null?`<div style="height:4px;background:#24465c;border-radius:3px;margin-top:6px"><div style="height:4px;width:${pct}%;background:#4fc3f7;border-radius:3px"></div></div>`:''}</div><button class="mini" onclick="NA.folderCancel();toast('Đang dừng…')">Dừng</button>`; b.style.display='flex'; if(was!=='flex') posBanner(); }
+window.onFolderScan=function(d,n,k){ if(!fldBusy) closePanel(); fldBusy=true;   /* bảng Hải đồ che mất thanh tiến trình và nút Dừng trên điện thoại */ fldBox(k?`Đang kiểm tra ${k}/${n} hải đồ`:`Đang quét ${d} thư mục, thấy ${n} hải đồ`); };
+window.onFolderProgress=function(i,n,name,done,total){ fldBusy=true; fldBox(`Đang thêm ${i}/${n}: ${name}`,total>0?Math.min(100,Math.floor(done*100/total)):0); };
+window.onFolderDone=function(r){ fldBusy=false; $('dlbox').style.display='none'; posBanner(); const ids=r.ids||[], n=ids.length, L=[];
+  if(r.err) return toast(r.err);
+  for(const id of ids) set.charts[id]=true; if(n){ delete set.chartOrder; saveSet(); } chartsRefresh();
+  if(r.need) return alertSheet('Không đủ bộ nhớ',`Hải đồ trong thư mục cần ${drvSz(r.need)}, máy còn trống ${drvSz(r.free)}. Chưa thêm tệp nào.<br>Hãy xoá bớt ảnh, video, hoặc chọn từng thư mục con.`);
+  if(!r.found&&!r.cancel) return alertSheet('Không thấy hải đồ nào',(r.packed?`Có ${r.packed} tệp nén (zip, rar, 7z). Hãy giải nén rồi chọn lại thư mục.<br>`:'')+'App đọc được tệp .mbtiles, .kap và .sqlitedb.');
+  if(r.cancel) L.push('Đã dừng giữa chừng. Chọn lại thư mục này để thêm tiếp.');
+  if(r.skip) L.push(r.skip+' tệp đã có sẵn, bỏ qua.');
+  if(r.failN) L.push(`${r.failN} tệp không đọc được: ${r.fail.map(esc).join(', ')}${r.failN>r.fail.length?'…':''}`);
+  if(r.locked) L.push(r.locked+' thư mục con không cho đọc.');
+  if(r.packed) L.push(`Có ${r.packed} tệp nén, muốn dùng phải giải nén trước.`);
+  if(!n&&r.skip&&!r.failN&&!r.cancel&&!r.packed) return toast('Hải đồ trong thư mục này đã có đủ ('+r.skip+' tệp)');
+  actSheet(n?`Đã thêm ${n} hải đồ`:'Không có hải đồ mới',L.join('<br>'),n?[['eye','Xem vùng hải đồ vừa thêm',()=>zoomCharts(ids)],['trash',(PC?'Gỡ ':'Xoá ')+n+' hải đồ vừa thêm',()=>confirmBox((PC?'Gỡ ':'Xoá khỏi app ')+n+' hải đồ vừa thêm?'+(PC?' Tệp gốc giữ nguyên.':''),()=>dropCharts(ids)),'r']]:[]); };
+const alertSheet=(t,h)=>actSheet(t,h,[]);
+function zoomCharts(ids){ const b=charts.filter(c=>ids.includes(c.id)&&c.bounds).map(c=>c.bounds); if(!b.length) return; const u=[0,1,2,3].map(i=>Math[i<2?'min':'max'](...b.map(x=>x[i]))); closePanel(); fitBounds(u);
+  const mz=Math.min(...charts.filter(c=>ids.includes(c.id)).map(c=>c.minzoom)); if(S.zoom<mz) S.zoom=mz; redraw(); }
+function chartsAll(on){ for(const c of charts) set.charts[c.id]=on; saveSet(); redraw(); showLayers(); }
 function pickChart(){ if(NA) NA.pickMbtiles(); else toast('Chỉ dùng được trong app Android'); }
 function zoomChart(id){ const c=charts.find(c=>c.id===id); if(c&&c.bounds){ closePanel(); fitBounds(c.bounds); if(S.zoom<c.minzoom) S.zoom=c.minzoom; redraw(); } }
-function delChart(id){ confirmBox('Xoá hải đồ này khỏi app?',()=>{ if(NA) NA.deleteChart(id); delete set.charts[id]; saveSet(); for(const [k,v] of [...tiles]) if(k.startsWith('m_'+id+'/')){ if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } refreshCharts(); showLayers(); }); }
+function delChart(id){ confirmBox('Xoá hải đồ này khỏi app?',()=>dropCharts([id])); }
+function dropCharts(ids){ for(const id of ids){ if(NA) NA.deleteChart(id); delete set.charts[id]; } saveSet(); const pre=new Set(ids.map(id=>'m_'+id)); for(const [k,v] of [...tiles]) if(pre.has(k.slice(0,k.lastIndexOf('/',k.lastIndexOf('/',k.lastIndexOf('/')-1)-1)))){ if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } refreshCharts(); showLayers(); }
 function applyNight(){ document.body.classList.toggle('night',!!set.night); document.documentElement.classList.toggle('nred',set.scheme==='night'); if(!$('redv')){ const e=document.createElement('div'); e.id='redv'; document.documentElement.appendChild(e); } $('bscheme').innerHTML=ic(SCH[set.scheme][1]); }
 
 /* ================= Thời tiết (Open-Meteo) ================= */
@@ -2948,7 +2974,7 @@ let setQ='';
 const bs=()=>showSettings(), SIDX=[
  ['Kích thước tàu','dài rộng chiều mớn thân ăng ten antenna',()=>showBoatDims(),''],['MMSI tàu mình','mmsi số hiệu',()=>showBoatSettings(),'MMSI'],['Vạch dự đoán hướng đi của tàu mình','vector cog phút',()=>showBoatSettings(),'Vạch dự đoán'],['Vòng cự ly quanh tàu','range ring vrm',()=>showBoatSettings(),'Vòng'],['Mức tiêu thụ dầu','nhiên liệu dầu lít fuel',()=>showBoatSettings(),'nhiên liệu'],['Tốc độ dự kiến','kn thời gian eta',()=>showRoutes(),'Tốc độ dự kiến'],
  ['Báo động đâm va (CPA, TCPA)','cpa tcpa va chạm collision',()=>showAlarms(bs),'Nguy cơ đâm va'],['Báo trôi neo, canh neo','neo anchor trôi',()=>showAnchor(),''],['Báo nước cạn','độ sâu cạn depth shallow',()=>showAlarms(bs),'Nước cạn'],['Báo lệch tuyến','xte xtd lệch',()=>showAlarms(bs),'Lệch tuyến'],['Báo mất GPS, mất kết nối','gps mất tín hiệu',()=>showAlarms(bs),'Mất GPS'],['Báo sắp tới điểm, vòng tới điểm','waypoint tới điểm bán kính arrival',()=>showAlarms(bs),'điểm'],['Chạy nền khi tắt màn hình','nền pin tắt màn hình background',()=>showAlarms(bs),'Chạy nền'],
- ['Hải đồ trong máy, tải hải đồ','mbtiles kap bản đồ tải thêm tệp chart',()=>showLayers(),''],['Bản đồ nền OpenStreetMap, phao tiêu','osm openseamap phao đèn biển',()=>showLayers(),'OpenStreetMap'],['Màn hình ngày, chạng vạng, đêm đỏ','ban đêm tối sáng đỏ night',()=>showDisplay(),'Màn hình'],['Hướng bản đồ: Bắc, mũi tàu, tuyến','xoay north head up route',()=>showDisplay(),'Hướng bản đồ'],['Hoa la bàn','la bàn compass',()=>showDisplay(),'Hoa la bàn'],['Ô thủy triều trên hải đồ','thủy triều nước tide',()=>showDisplay(),'thủy triều'],['Bám theo tàu','follow tự về tàu',()=>showDisplay(),'Bám theo tàu'],['Kiểu toạ độ (độ phút giây)','tọa độ dms đơn vị',()=>showDisplay(),'Kiểu toạ độ'],['Tốc độ tải hải đồ, tiết kiệm pin','pin nóng máy hiệu năng',()=>showDisplay(),'Tốc độ tải'],
+ ['Hải đồ trong máy, tải hải đồ','mbtiles kap bản đồ tải thêm tệp thư mục folder chart',()=>showLayers(),''],['Bản đồ nền OpenStreetMap, phao tiêu','osm openseamap phao đèn biển',()=>showLayers(),'OpenStreetMap'],['Màn hình ngày, chạng vạng, đêm đỏ','ban đêm tối sáng đỏ night',()=>showDisplay(),'Màn hình'],['Hướng bản đồ: Bắc, mũi tàu, tuyến','xoay north head up route',()=>showDisplay(),'Hướng bản đồ'],['Hoa la bàn','la bàn compass',()=>showDisplay(),'Hoa la bàn'],['Ô thủy triều trên hải đồ','thủy triều nước tide',()=>showDisplay(),'thủy triều'],['Bám theo tàu','follow tự về tàu',()=>showDisplay(),'Bám theo tàu'],['Kiểu toạ độ (độ phút giây)','tọa độ dms đơn vị',()=>showDisplay(),'Kiểu toạ độ'],['Tốc độ tải hải đồ, tiết kiệm pin','pin nóng máy hiệu năng',()=>showDisplay(),'Tốc độ tải'],
  ['Nhật ký chuyến đi: tự ghi, giữ bao lâu','nhật ký log báo cáo excel 7 30 365 ngày',()=>showLog(),'Giữ nhật ký'],['Vết đi','ghi vết track',()=>showTracks(),''],
  ['Tìm tàu AIS','tìm tàu tên mmsi callsign hô hiệu',()=>showAisFind(bs),''],['Lọc loại tàu','ẩn tàu cá lọc filter',()=>showAisFilter(bs),''],['Màu mục tiêu AIS','màu loại tàu color',()=>showAisColor(bs),''],['Hiện tên tàu AIS','nhãn tên label',()=>showAisSet(bs),'Tên'],['Tàu AIS mất tín hiệu','lost xoá mất tín hiệu',()=>showAisSet(bs),'mất'],
  ['Kết nối AIS, GPS tàu, máy lái','wifi tcp udp com usb baud nmea signalk autopilot bluetooth',()=>showConns(),''],['Nguồn vị trí GPS','gps máy tàu ais nguồn',()=>showSources(),''],['Hiệu chỉnh la bàn','la bàn độ lệch compass con quay rot',()=>showSources(),'la bàn'],

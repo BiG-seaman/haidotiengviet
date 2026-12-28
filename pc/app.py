@@ -143,23 +143,61 @@ def chart_kind(path):
     return None
 
 
+# Việc nặng cho từng tệp (đếm ô, giải mã KAP) xếp hàng trên 2 luồng nền: thêm cả thư mục vài trăm tệp cũng không nghẽn ổ đĩa
+WORK = queue.Queue()
+
+
+def work_loop():
+    while True:
+        f, a = WORK.get()
+        try:
+            f(*a)
+        except Exception as e:
+            log("work", e)
+
+
+for _ in range(2):
+    threading.Thread(target=work_loop, daemon=True).start()
+
+
 class Charts:
     def __init__(self):
         self.lock = threading.Lock()
+        self.wait = []       # tệp đã lưu nhưng chưa mở xong lúc khởi động
         self.items = {}      # id -> {"path":..., "info":{...}}
         self.pools = {}      # id -> queue of sqlite connections
         try:
             saved = json.load(open(CHARTS_FILE, encoding="utf-8"))
         except Exception:
             saved = []
-        for e in saved:
-            if os.path.exists(e.get("path", "")):
-                self.open(e["path"], e.get("id"), save=False)
+        # mở ngay vài tệp để có hải đồ khi vào app, phần còn lại (có thể vài trăm tệp) mở dần ở luồng nền
+        saved = [e for e in saved if os.path.exists(e.get("path", ""))]
+        saved.sort(key=lambda e: e.get("id") != "Hải đồ nền")
+        for e in saved[:12]:
+            self.open(e["path"], e.get("id"), save=False)
+        self.wait = saved[12:]
         self.save()
+        if self.wait:
+            threading.Thread(target=self.load_rest, daemon=True).start()
+
+    def load_rest(self):
+        n = 0
+        while self.wait:
+            e = self.wait[0]
+            self.open(e["path"], e.get("id"), save=False)
+            with self.lock:
+                self.wait.pop(0)
+            n += 1
+            if n % 40 == 0:
+                EV.pend("onChartsChanged")
+        self.save()
+        EV.pend("onChartsChanged")
 
     def save(self):
         with self.lock:
             lst = [{"id": k, "path": v["path"]} for k, v in self.items.items()]
+            have = {e["id"] for e in lst}
+            lst += [e for e in self.wait if e.get("id") not in have]
         atomic_write(CHARTS_FILE, json.dumps(lst, ensure_ascii=False, indent=1).encode("utf-8"))
 
     def connect(self, path):
@@ -257,7 +295,7 @@ class Charts:
             self.pools[cid] = q
         if save:
             self.save()
-        threading.Thread(target=self.zooms, args=(cid, path), daemon=True).start()
+        WORK.put((self.zooms, (cid, path)))
         return cid
 
     def new_id(self, path, cid=None):
@@ -287,7 +325,8 @@ class Charts:
         cid = self.new_id(path, cid)
         info = {"id": cid, "name": k.name or cid, "minzoom": k.minzoom, "maxzoom": k.maxzoom, "format": "png",
                 "size": os.path.getsize(path), "path": path, "bounds": k.bounds, "type": "kap"}
-        threading.Thread(target=self._warm_kap, args=(cid, k), daemon=True).start()
+        if sum("kap" in v for v in list(self.items.values())) < 12:    # nhiều tệp thì tới lúc xem mới giải mã
+            WORK.put((self._warm_kap, (cid, k)))
         return self._store(cid, {"path": path, "info": info, "kap": k}, save)
 
     def _warm_kap(self, cid, k):
@@ -646,16 +685,16 @@ WINDOW = None
 
 
 def dialog(kind, multiple=False, types=None, name=""):
-    """kind: 'open' | 'save'. Trả về list đường dẫn (open) hoặc đường dẫn (save) hoặc None."""
+    """kind: 'open' | 'save' | 'folder'. Trả về list đường dẫn (open) hoặc một đường dẫn (save, folder) hoặc None."""
     if WINDOW is not None:
         try:
             import webview
             FD = getattr(webview, "FileDialog", None)
-            dt = (FD.OPEN if kind == "open" else FD.SAVE) if FD else (webview.OPEN_DIALOG if kind == "open" else webview.SAVE_DIALOG)
+            dt = getattr(FD, kind.upper()) if FD else getattr(webview, kind.upper() + "_DIALOG")
             r = WINDOW.create_file_dialog(dt, allow_multiple=multiple, file_types=tuple(types or ()), save_filename=name)
             if not r:
                 return None
-            if kind == "save":
+            if kind != "open":
                 return r if isinstance(r, str) else r[0]
             return list(r)
         except Exception as e:
@@ -669,7 +708,9 @@ def dialog(kind, multiple=False, types=None, name=""):
             m = re.match(r"(.*)\((.*)\)", t)
             if m:
                 ft.append((m.group(1).strip(), m.group(2).replace(";", " ")))
-        if kind == "open":
+        if kind == "folder":
+            r = filedialog.askdirectory()
+        elif kind == "open":
             r = filedialog.askopenfilenames(filetypes=ft or [("Tất cả", "*.*")]) if multiple else filedialog.askopenfilename(filetypes=ft or [("Tất cả", "*.*")])
             r = list(r) if multiple else ([r] if r else [])
         else:
@@ -826,6 +867,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(204)
                 threading.Thread(target=pick_mbtiles, daemon=True).start()
                 return
+            if p == "/api/pick_folder":
+                self.send(204)
+                threading.Thread(target=pick_folder, daemon=True).start()
+                return
+            if p == "/api/folder_cancel":
+                FOLDER["cancel"] = True
+                return self.send(204)
             if p == "/api/delete_chart":
                 CHARTS.remove(q.get("id", ""))
                 return self.send(204)
@@ -1096,6 +1144,108 @@ def pick_mbtiles():
         EV.send("onChartsChanged", last)
 
 
+# ---------------- Thêm cả thư mục hải đồ (quét cả thư mục con) ----------------
+FOLDER = {"busy": False, "cancel": False}
+CHART_EXT = (".mbtiles", ".kap", ".sqlitedb")
+
+
+def file_sig(path):
+    """Dấu nhận dạng: 5 đoạn 64 KB rải đều trong tệp, đủ để biết hai tệp cùng dung lượng có phải là một."""
+    n, k = os.path.getsize(path), 65536
+    h = hashlib.sha1()
+    with open(path, "rb") as f:
+        for i in range(5):
+            f.seek(max(0, n - k) // 4 * i if i < 4 else max(0, n - k))
+            h.update(f.read(k))
+    return h.digest()
+
+
+def pick_folder():
+    if FOLDER["busy"]:
+        return toast("Đang thêm hải đồ, vui lòng đợi…")
+    FOLDER.update(busy=True, cancel=False)
+    try:
+        with DIALOG_LOCK:
+            d = dialog("folder")
+        if not d:
+            return
+        try:
+            r = import_folder(d)
+        except Exception as e:
+            log("import folder", d, e)
+            r = {"ids": [], "err": "Không đọc được thư mục này"}
+        EV.send("onFolderDone", r)
+    finally:
+        FOLDER["busy"] = False
+
+
+def import_folder(root):
+    """Tìm mọi tệp hải đồ trong thư mục và thư mục con rồi mở tại chỗ (không chép)."""
+    found, packed, dirs, last, locked = [], 0, 0, 0.0, []
+    for d, subs, files in os.walk(root, onerror=locked.append):
+        if FOLDER["cancel"]:
+            break
+        subs[:] = [s for s in subs if s[0] not in ".$" and s.lower() != "system volume information"]
+        dirs += 1
+        for f in files:
+            e = os.path.splitext(f)[1].lower()
+            if e in CHART_EXT and not f.startswith("."):
+                found.append(os.path.join(d, f))
+            elif e in (".zip", ".rar", ".7z"):
+                packed += 1
+        if time.time() - last > 0.25:
+            last = time.time()
+            EV.send("onFolderScan", dirs, len(found))
+    found.sort(key=lambda p: (p.count(os.sep), p.lower()))      # thư mục ngoài trước, thư mục con sau
+    with CHARTS.lock:
+        have = [v["path"] for v in CHARTS.items.values()] + [e["path"] for e in CHARTS.wait]
+    known = {os.path.normcase(p) for p in have}
+    sizes = {}                                    # dung lượng -> các tệp đã có; chỉ tính dấu khi trùng dung lượng
+    for p in have:
+        try:
+            sizes.setdefault(os.path.getsize(p), []).append(p)
+        except OSError:
+            pass
+    ids, fail, fail_n, skip = [], [], 0, 0
+    for i, p in enumerate(found):
+        if FOLDER["cancel"]:
+            break
+        if time.time() - last > 0.25:
+            last = time.time()
+            EV.send("onFolderProgress", i + 1, len(found), os.path.basename(p), i, len(found))
+        cid = None
+        try:
+            p = os.path.abspath(p)
+            n = os.path.getsize(p)
+            if os.path.normcase(p) in known or (n in sizes and file_sig(p) in [file_sig(x) for x in sizes[n]]):
+                skip += 1
+                continue
+            base, parent = os.path.splitext(os.path.basename(p))[0], os.path.basename(os.path.dirname(p))
+            with CHARTS.lock:
+                used = set(CHARTS.items) | {e.get("id") for e in CHARTS.wait}
+            name, k = base, 2                     # trùng tên với tệp ở thư mục khác: thêm tên thư mục cho dễ phân biệt
+            if name in used:
+                name = f"{base} - {parent}"
+            while name in used:
+                name = f"{base} - {parent} {k}"; k += 1
+            cid = CHARTS.open(p, name, save=False)
+        except Exception as e:
+            log("folder item", p, e)
+        if cid:
+            ids.append(cid)
+            sizes.setdefault(n, []).append(p)
+            if len(ids) % 25 == 0:
+                CHARTS.save()
+                EV.send("onChartsChanged")
+        else:
+            fail_n += 1
+            if len(fail) < 6:
+                fail.append(os.path.basename(p))
+    if ids:
+        CHARTS.save()
+    return {"ids": ids, "found": len(found), "skip": skip, "fail": fail, "failN": fail_n, "packed": packed, "locked": len(locked), "cancel": FOLDER["cancel"]}
+
+
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = False
@@ -1166,6 +1316,17 @@ def selftest(url):
         assert sid, "sqlitedb open"
         assert get(f"/m/{urllib.parse.quote(sid)}/5/25/14").read() == png, "sqlitedb tile"
         CHARTS.remove(sid)
+        # Thêm cả thư mục, có thư mục con, tệp trùng tên và tệp hỏng
+        import shutil
+        sub = os.path.join(tmp, "Miền Bắc", "Z 12"); os.makedirs(sub)
+        shutil.copy(mb, os.path.join(sub, "Bản sao.MBTILES"))
+        kap.write_test_kap(os.path.join(sub, "Thu.kap"), 108.0, 109.0)
+        open(os.path.join(sub, "hong.mbtiles"), "wb").write(b"x" * 99)
+        r = import_folder(tmp)
+        assert len(r["ids"]) == 4 and r["skip"] == 1 and r["failN"] == 1, "folder %r" % (r,)
+        assert not import_folder(tmp)["ids"], "folder lan 2"
+        for c in r["ids"]:
+            CHARTS.remove(c)
         import serial  # noqa: F401  (kiểm tra đã đóng gói pyserial)
         out.append("SELFTEST OK")
         code = 0

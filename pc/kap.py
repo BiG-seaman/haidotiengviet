@@ -11,6 +11,7 @@ import math
 import os
 import re
 import threading
+import weakref
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -40,12 +41,48 @@ def _terms(lon, m, order):
     return np.stack(t, axis=-1)
 
 
+# Mỗi tệp KAP giải mã ra 50-200 MB đệm. Thêm cả thư mục vài trăm tệp mà giữ hết thì đầy ổ đĩa,
+# nên quá giới hạn thì bỏ tệp lâu không xem (xem lại thì giải mã lại).
+DISK_LIMIT = 6 << 30
+LIVE = weakref.WeakValueDictionary()
+TRIM_LOCK = threading.Lock()
+
+
+def trim(root, keep):
+    with TRIM_LOCK:
+        l = []
+        for d in os.listdir(root):
+            f = os.path.join(root, d, "idx.u8")
+            try:
+                st = os.stat(f)
+                l.append((st.st_mtime, st.st_size, f, d))
+            except OSError:
+                pass
+        total = sum(x[1] for x in l)
+        for _, n, f, d in sorted(l):
+            if total <= DISK_LIMIT:
+                break
+            if f == keep:
+                continue
+            k = LIVE.pop(d, None)
+            if k is not None:
+                k.img = None                 # Windows chỉ cho xoá khi không còn ai mở; chưa xoá được thì để lần sau
+            try:
+                os.remove(f)
+                total -= n
+            except OSError:
+                pass
+
+
 class KapChart:
     def __init__(self, path, cache_dir):
         self.path = path
         self.lock = threading.Lock()
         self.img = None
-        data = open(path, "rb").read()
+        with open(path, "rb") as fh:         # chỉ đọc phần đầu: mở vài trăm tệp cùng lúc vẫn nhanh
+            data = fh.read(1 << 18)
+            if b"\x1a" not in data[:-64]:
+                data += fh.read()
         end = data.find(b"\x1a")
         if end < 0:
             raise ValueError("không có phần đầu KAP")
@@ -187,20 +224,32 @@ class KapChart:
         return out
 
     def _image(self):
-        if self.img is not None:
-            return self.img
+        img = self.img
+        if img is not None:
+            return img
         with self.lock:
-            if self.img is None:
-                f = os.path.join(self.cache, "idx.u8")
-                if not (os.path.exists(f) and os.path.getsize(f) == self.w * self.h):
-                    with open(self.path, "rb") as fh:
-                        arr = self._decode_all(fh.read())
-                    tmp = f + ".tmp%d" % threading.get_ident()
-                    arr.tofile(tmp)
-                    os.replace(tmp, f)
-                    del arr
-                self.img = np.memmap(f, np.uint8, "r", shape=(self.h, self.w))
-        return self.img
+            img = self.img
+            if img is not None:
+                return img
+            f = os.path.join(self.cache, "idx.u8")
+            fresh = not (os.path.exists(f) and os.path.getsize(f) == self.w * self.h)
+            if fresh:
+                with open(self.path, "rb") as fh:
+                    arr = self._decode_all(fh.read())
+                tmp = f + ".tmp%d" % threading.get_ident()
+                arr.tofile(tmp)
+                os.replace(tmp, f)
+                del arr
+            else:
+                try:
+                    os.utime(f)              # đánh dấu vừa xem, để trim() bỏ tệp lâu không xem trước
+                except OSError:
+                    pass
+            self.img = img = np.memmap(f, np.uint8, "r", shape=(self.h, self.w))
+            LIVE[os.path.basename(self.cache)] = self
+        if fresh:
+            trim(os.path.dirname(self.cache), f)
+        return img
 
     # ---------- cắt ô ----------
     def tile(self, z, x, y):

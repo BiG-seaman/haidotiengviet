@@ -248,14 +248,44 @@ public class KapChart {
         MappedByteBuffer m = img;
         if (m != null) return m;
         synchronized (lock) {
-            if (img == null) {
+            m = img;
+            if (m == null) {
                 File f = new File(cache, "idx.u8");
-                if (!(f.exists() && f.length() == (long) w * h)) decodeAll(f);
+                boolean fresh = !(f.exists() && f.length() == (long) w * h);
+                if (fresh) decodeAll(f); else f.setLastModified(System.currentTimeMillis());
+                LIVE.put(cache.getName(), new java.lang.ref.WeakReference<>(this));
+                if (fresh) trim(cache.getParentFile(), f);
                 try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
-                    img = raf.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, (long) w * h);
+                    img = m = raf.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, (long) w * h);
                 }
             }
-            return img;
+            return m;
+        }
+    }
+
+    // ---------- giữ bộ đệm giải mã trong giới hạn ----------
+    // Mỗi tệp KAP giải mã ra 50-200 MB. Thêm cả thư mục vài trăm tệp mà giữ hết thì đầy bộ nhớ máy, nên bỏ bớt tệp lâu không xem (xem lại thì giải mã lại)
+    static long diskLimit = 1500L << 20;
+    static final java.util.Map<String, java.lang.ref.WeakReference<KapChart>> LIVE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void trim(File root, File keep) {
+        synchronized (LIVE) {
+            File[] ds = root.listFiles();
+            if (ds == null) return;
+            List<File> l = new ArrayList<>();
+            final java.util.Map<File, Long> t = new java.util.HashMap<>();
+            long sum = 0;
+            for (File d : ds) { File x = new File(d, "idx.u8"); if (x.exists()) { l.add(x); t.put(x, x.lastModified()); sum += x.length(); } }
+            java.util.Collections.sort(l, (a, b) -> Long.compare(t.get(a), t.get(b)));
+            for (File x : l) {
+                if (sum <= diskLimit) break;
+                if (x.equals(keep)) continue;
+                java.lang.ref.WeakReference<KapChart> k = LIVE.remove(x.getParentFile().getName());
+                KapChart c = k == null ? null : k.get();
+                if (c != null) c.img = null;
+                long n = x.length();
+                if (x.delete()) sum -= n;
+            }
         }
     }
 

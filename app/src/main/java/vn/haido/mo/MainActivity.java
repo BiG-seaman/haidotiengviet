@@ -54,7 +54,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     static final String HOST = "haido.local";
     static final String UA = "HaiDoMo/1.0 (Android; ung dung hai do ca nhan)";
-    static final int REQ_LOC = 1, REQ_MBT = 10, REQ_GPX_IN = 11, REQ_GPX_OUT = 12, REQ_FILE_OUT = 13;
+    static final int REQ_LOC = 1, REQ_MBT = 10, REQ_GPX_IN = 11, REQ_GPX_OUT = 12, REQ_FILE_OUT = 13, REQ_DIR = 14;
 
     WebView web;
     PhoneSensors psens;
@@ -470,8 +470,29 @@ public class MainActivity extends Activity implements LocationListener {
     void loadCharts() {
         File[] fs = chartDir().listFiles();
         if (fs == null) return;
-        for (File f : fs) if (f.getName().matches("(?i).*\\.(mbtiles|kap|sqlitedb)$")) openChart(f);
+        final java.util.List<File> l = new java.util.ArrayList<>();
+        for (File f : fs) {
+            if (ChartFolder.isChart(f.getName())) l.add(f);
+            else if (f.getName().endsWith(".imp") && !impBusy) f.delete();    // chép dở từ lần trước (app bị tắt giữa chừng)
+        }
+        // Mở ngay vài tệp để có hải đồ khi vào app; thêm cả thư mục có thể ra hàng trăm tệp, phần còn lại mở dần ở luồng nền cho khỏi treo lúc khởi động
+        java.util.Collections.sort(l, (a, b) -> {
+            boolean x = a.getName().startsWith("Hải đồ nền"), y = b.getName().startsWith("Hải đồ nền");
+            return x != y ? (x ? -1 : 1) : a.getName().compareTo(b.getName());
+        });
+        final int first = Math.min(12, l.size());
+        for (int i = 0; i < first; i++) openChart(l.get(i));
+        if (l.size() > first) new Thread(() -> {
+            for (int i = first; i < l.size() && !isDestroyed(); i++) {
+                openChart(l.get(i));
+                if (i % 40 == 0) js("window.onChartsChanged&&onChartsChanged()");
+            }
+            js("window.onChartsChanged&&onChartsChanged()");
+        }, "charts-load").start();
     }
+
+    // Việc nặng cho từng tệp (đếm ô, giải mã KAP) xếp hàng trên 2 luồng, không mở mỗi tệp một luồng
+    static final java.util.concurrent.ExecutorService work = java.util.concurrent.Executors.newFixedThreadPool(2);
 
     // Nhận dạng theo nội dung: "mbtiles" / "sqlitedb" / "kap" / null
     static String chartKind(File f) {
@@ -518,9 +539,10 @@ public class MainActivity extends Activity implements LocationListener {
             kaps.put(id, k);
             paths.put(id, f.getPath());
             infos.put(id, o);
-            new Thread(() -> {     // giải mã ảnh một lần (lưu đệm), để các ô đầu tiên hiện nhanh
+            // giải mã ảnh một lần (lưu đệm), để các ô đầu tiên hiện nhanh. Có nhiều tệp thì thôi, tới lúc xem tệp nào mới giải mã tệp đó (mỗi tệp 50-200 MB đệm)
+            if (kaps.size() <= 8) work.execute(() -> {
                 try { k.image(); js("window.onChartsChanged&&onChartsChanged()"); } catch (Throwable ignored) {}
-            }).start();
+            });
             return true;
         } catch (Throwable e) {
             return false;
@@ -699,7 +721,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     // Đọc phạm vi ô của từng mức zoom (lưu kèm tệp .zooms.json để lần sau mở nhanh)
     void computeZooms(final File f, final String id, final SQLiteDatabase db) {
-        new Thread(() -> {
+        work.execute(() -> {
             try {
                 File side = new File(f.getPath() + ".zooms.json");
                 String sig = f.length() + ":" + f.lastModified();
@@ -733,7 +755,124 @@ public class MainActivity extends Activity implements LocationListener {
                     js("window.onChartsChanged&&onChartsChanged()");
                 }
             } catch (Exception ignored) {}
-        }).start();
+        });
+    }
+
+    // ---------- Thêm cả thư mục hải đồ (quét cả thư mục con) ----------
+    static volatile boolean impBusy = false, impCancel = false;
+
+    static final class FItem { Uri uri; String name, parent; long size; }
+
+    void importFolder(final Uri tree) {
+        if (impBusy) { toast("Đang thêm hải đồ, vui lòng đợi…"); return; }
+        impBusy = true; impCancel = false;
+        new Thread(() -> {
+            JSONObject r = new JSONObject();
+            try { folderRun(tree, r); }
+            catch (Throwable e) { try { r.put("err", "Không đọc được thư mục này"); } catch (Exception ignored) {} }
+            finally { impBusy = false; }
+            js("window.onFolderDone&&onFolderDone(" + r + ")");
+        }, "chart-folder").start();
+    }
+
+    void folderRun(Uri tree, JSONObject r) throws Exception {
+        android.content.ContentResolver cr = getContentResolver();
+        String root = android.provider.DocumentsContract.getTreeDocumentId(tree);
+        java.util.List<FItem> found = new java.util.ArrayList<>();
+        java.util.ArrayDeque<String[]> q = new java.util.ArrayDeque<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        q.add(new String[]{root, ""});
+        seen.add(root);
+        int dirs = 0, packed = 0, skip = 0, failN = 0, locked = 0;
+        long lastT = 0;
+        JSONArray ids = new JSONArray(), fail = new JSONArray();
+        r.put("ids", ids); r.put("fail", fail);
+        while (!q.isEmpty() && !impCancel) {
+            String[] d = q.poll();
+            dirs++;
+            Uri kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, d[0]);
+            try (Cursor c = cr.query(kids, new String[]{android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_SIZE}, null, null, null)) {
+                while (c != null && c.moveToNext()) {
+                    String id = c.getString(0), name = c.getString(1);
+                    if (id == null || name == null) continue;
+                    if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) {
+                        if (!name.startsWith(".") && seen.add(id)) q.add(new String[]{id, name});
+                    } else if (ChartFolder.isChart(name)) {
+                        FItem f = new FItem();
+                        f.uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                        f.name = name; f.parent = d[1]; f.size = c.isNull(3) ? -1 : c.getLong(3);
+                        found.add(f);
+                    } else if (ChartFolder.isPacked(name)) packed++;
+                }
+            } catch (Exception e) {
+                if (dirs == 1) throw e;          // thư mục con không cho đọc thì bỏ qua, vẫn quét tiếp chỗ khác
+                locked++;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastT > 250) { lastT = now; js("window.onFolderScan&&onFolderScan(" + dirs + "," + found.size() + ")"); }
+        }
+        r.put("found", found.size()); r.put("packed", packed); r.put("locked", locked);
+
+        // Lọc trước khi chép: bỏ tệp không phải hải đồ và tệp đã có, rồi mới tính dung lượng cần
+        java.util.List<FItem> todo = new java.util.ArrayList<>();
+        long need = 0;
+        for (int i = 0; i < found.size() && !impCancel; i++) {
+            FItem f = found.get(i);
+            boolean ok = false;
+            byte[] sig = null;
+            try (android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(f.uri, "r"); FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+                byte[] h = new byte[ChartFolder.HEAD];
+                int n = 0, k;
+                while (n < h.length && (k = in.read(h, n, h.length - n)) > 0) n += k;
+                ok = ChartFolder.looksLikeChart(h, n);
+                if (pfd.getStatSize() > 0) f.size = pfd.getStatSize();
+                if (ok && f.size > 0) sig = ChartFolder.sig(in.getChannel(), f.size);
+            } catch (Exception ignored) {}
+            if (!ok) { failN++; if (fail.length() < 6) fail.put(f.name); }
+            else if (ChartFolder.same(chartDir(), f.size, sig) != null) skip++;
+            else { todo.add(f); need += Math.max(0, f.size); }
+            long now = System.currentTimeMillis();
+            if (now - lastT > 250) { lastT = now; js("window.onFolderScan&&onFolderScan(" + dirs + "," + found.size() + "," + (i + 1) + ")"); }
+        }
+        long free = chartDir().getUsableSpace();
+        if (!impCancel && need > 0 && free < need + (100L << 20)) { r.put("need", need); r.put("free", free); todo.clear(); }
+
+        long done = 0;
+        for (int i = 0; i < todo.size() && !impCancel; i++) {
+            FItem f = todo.get(i);
+            try {
+                // hai thư mục con có thể chứa cùng một tệp: tệp thứ hai lúc này đã có trong app
+                try (android.os.ParcelFileDescriptor pfd = cr.openFileDescriptor(f.uri, "r"); FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
+                    if (ChartFolder.same(chartDir(), f.size, ChartFolder.sig(in.getChannel(), f.size)) != null) { skip++; done += Math.max(0, f.size); continue; }
+                } catch (Exception ignored) {}
+                String base = ChartFolder.freeName(chartDir(), f.name, f.parent);
+                File tmp = new File(chartDir(), base + ".imp");
+                boolean full = false;
+                try (InputStream in = cr.openInputStream(f.uri); OutputStream o = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[1 << 20];
+                    int n;
+                    long part = 0;
+                    while (!impCancel && (n = in.read(buf)) > 0) {
+                        o.write(buf, 0, n);
+                        part += n;
+                        long now = System.currentTimeMillis();
+                        if (now - lastT > 300) { lastT = now; js("window.onFolderProgress&&onFolderProgress(" + (i + 1) + "," + todo.size() + "," + JSONObject.quote(f.name) + "," + (done + part) + "," + need + ")"); }
+                    }
+                    full = !impCancel && (f.size <= 0 || part >= f.size);
+                } catch (Exception e) { tmp.delete(); throw e; }
+                done += Math.max(0, f.size);
+                if (impCancel) { tmp.delete(); break; }
+                String kind = full ? chartKind(tmp) : null;
+                File out = kind == null ? null : new File(chartDir(), base + "." + kind);
+                if (out != null) { new File(out.getPath() + ".zooms.json").delete(); if (!tmp.renameTo(out)) out = null; }
+                if (out != null && !openChart(out)) { out.delete(); out = null; }
+                if (out == null) { tmp.delete(); throw new Exception("chart"); }
+                ids.put(base);
+                js("window.onChartsChanged&&onChartsChanged()");
+            } catch (Exception e) { failN++; if (fail.length() < 6) fail.put(f.name); }
+        }
+        r.put("skip", skip); r.put("failN", failN); r.put("cancel", impCancel);
     }
 
     // Chèn một hoặc nhiều tệp hải đồ (MBTiles / KAP / SQLiteDB), lần lượt từng tệp trên một luồng nền
@@ -934,6 +1073,7 @@ public class MainActivity extends Activity implements LocationListener {
         }
         if (data.getData() == null) return;
         final Uri uri = data.getData();
+        if (req == REQ_DIR) { importFolder(uri); return; }
         if (req == REQ_GPX_IN) {
             new Thread(() -> {
                 try {
@@ -972,6 +1112,12 @@ public class MainActivity extends Activity implements LocationListener {
         File[] ch = f.listFiles();
         if (ch != null) for (File c : ch) deleteTree(c);
         f.delete();
+    }
+
+    void pickFolder() {
+        if (impBusy) { toast("Đang thêm hải đồ, vui lòng đợi…"); return; }
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_DIR); }
+        catch (Exception e) { toast("Máy này không mở được trình chọn thư mục. Hãy dùng nút Chọn từng tệp"); }
     }
 
     void pick(int req) {
@@ -1111,6 +1257,8 @@ public class MainActivity extends Activity implements LocationListener {
         }
 
         @JavascriptInterface public void pickMbtiles() { ui.post(() -> pick(REQ_MBT)); }
+        @JavascriptInterface public void pickChartFolder() { ui.post(() -> pickFolder()); }
+        @JavascriptInterface public void folderCancel() { impCancel = true; }
 
         // ---- Kho hải đồ trên Google Drive ----
         @JavascriptInterface public void driveDownload(final String json) {
