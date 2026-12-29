@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.40';
+const APP_VER='1.41';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -895,7 +895,7 @@ const ais=new Map(); let aisStatus='Chưa kết nối';
 function line(pts,color,w,dash){ if(pts.length<2) return; ctx.beginPath();
   pts.forEach((p,i)=>{ const [x,y]=ll2s(p.lat,p.lon); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
   ctx.strokeStyle=color; ctx.lineWidth=w; ctx.setLineDash(dash||[]); ctx.lineJoin='round'; ctx.stroke(); ctx.setLineDash([]); }
-function label(t,x,y,col){ ctx.font='600 13px system-ui,sans-serif'; ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.strokeText(t,x,y); ctx.fillStyle=col||'#102a3c'; ctx.fillText(t,x,y); }
+function label(t,x,y,col){ ctx.font='600 13px system-ui,sans-serif'; ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.strokeText(t,x,y); ctx.fillStyle=col||'#102a3c'; ctx.fillText(t,x,y); }
 function dot(x,y,r,fill,stroke){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fillStyle=fill; ctx.fill(); if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=2; ctx.stroke(); } }
 function draw(){
   dirty=false;
@@ -930,21 +930,21 @@ function draw(){
     for(const [,mx,my] of modeMids()){ dot(mx,my,8,'rgba(255,255,255,.85)',col); ctx.strokeStyle=col; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(mx-4,my); ctx.lineTo(mx+4,my); ctx.moveTo(mx,my-4); ctx.lineTo(mx,my+4); ctx.stroke(); } }
   // AIS
   const now=Date.now();
-  const AO=set.aiso; for(const [id,a] of ais){ if(now-a.t>(a.aton?1800000:Math.max(1,AO.delMin)*60000)){ ais.delete(id); if(followTarget===id) stopFollowTarget('Tàu AIS đang bám đã mất tín hiệu'); continue; } if(a.lat==null||!aisVis(id,a)) continue; const gc=aisCol(aisGrp(a)), gd=aisDark(gc);
-    const [x,y]=ll2s(a.lat,a.lon); if(x<-30||y<-30||x>W+30||y>H+30) continue;
+  const AO=set.aiso, names=[]; for(const [id,a] of [...ais].sort((p,q)=>(q[1].len||0)-(p[1].len||0))){ if(now-a.t>(a.aton?1800000:Math.max(1,AO.delMin)*60000)){ ais.delete(id); if(followTarget===id) stopFollowTarget('Tàu AIS đang bám đã mất tín hiệu'); continue; } if(a.lat==null||!aisVis(id,a)) continue; const gc=aisCol(aisGrp(a)), gd=aisDark(gc);
+    const o=a.aton?null:aisGeo(a), [x,y]=o?[o.x,o.y]:ll2s(a.lat,a.lon), mg=o&&o.kind==='hull'?o.hl*2+30:30; if(x<-mg||y<-mg||x>W+mg||y>H+mg) continue;
     if(a.aton){ ctx.beginPath(); ctx.moveTo(x,y-9); ctx.lineTo(x+7,y); ctx.lineTo(x,y+9); ctx.lineTo(x-7,y); ctx.closePath();
       ctx.fillStyle=a.virt?'rgba(255,255,255,.6)':gc; ctx.fill(); ctx.strokeStyle=gd; ctx.lineWidth=1.5; ctx.stroke();
       if(S.zoom>=12&&set.aisLabel!=='off') label(aisLbl(id,a),x+10,y+4,gd); if(aisPick&&aisPick.id===id&&now<aisPick.t) dot(x,y,22,'rgba(0,0,0,0)','#00b8d4'); continue; }
     if(isSart(id,a)){ dot(x,y,12,'rgba(255,255,255,.85)','#d50000'); ctx.beginPath(); ctx.moveTo(x-8,y-8); ctx.lineTo(x+8,y+8); ctx.moveTo(x+8,y-8); ctx.lineTo(x-8,y+8); ctx.strokeStyle='#d50000'; ctx.lineWidth=2.5; ctx.stroke(); label('CỨU NẠN',x+16,y+5,'#b71c1c'); continue; }
-    const hd=(a.hdg!=null&&a.hdg<360)?a.hdg:((a.cog!=null&&a.cog<360)?a.cog:0);
     if(a.sog>0.5&&a.cog!=null&&S.zoom>=10&&AO.vecMin>0){ const mpp=40075016.686*Math.cos(a.lat*D2R)/scale(), len=Math.min(a.sog*1852*AO.vecMin/60/mpp,600), ca=a.cog*D2R+rotRad;
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(ca)*len,y-Math.cos(ca)*len); ctx.strokeStyle=a.risk?'#d50000':gd; ctx.lineWidth=1.3; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
-    ctx.save(); ctx.translate(x,y); ctx.rotate(hd*D2R+rotRad); ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(7,9); ctx.lineTo(-7,9); ctx.closePath();
-    ctx.fillStyle=now-a.t>Math.max(0.5,AO.lostMin)*60000?'rgba(120,120,120,.7)':(a.risk?'rgba(213,0,0,.9)':gc); ctx.fill(); ctx.strokeStyle='#103'; ctx.lineWidth=1.2; ctx.stroke(); ctx.restore();
-    if(a.risk){ ctx.beginPath(); ctx.arc(x,y,18,0,7); ctx.strokeStyle='#d50000'; ctx.lineWidth=2.5; ctx.stroke(); }
-    if(follow&&followTarget===id){ ctx.beginPath(); ctx.arc(x,y,20,0,7); ctx.strokeStyle='#00e676'; ctx.lineWidth=2.5; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
-    const pk=aisPick&&aisPick.id===id&&now<aisPick.t; if(pk){ dot(x,y,24,'rgba(0,0,0,0)','#fff'); dot(x,y,22,'rgba(0,0,0,0)','#00b8d4'); }
-    if((set.aisLabel!=='off'&&S.zoom>=11)||a.risk||pk||followTarget===id) label(aisLbl(id,a),x+12,y+4,a.risk?'#b71c1c':(followTarget===id?'#00695c':gd)); }
+    const pk=aisPick&&aisPick.id===id&&now<aisPick.t, hull=o.kind==='hull', rr=Math.max(18,o.hl+6); o.pick=pk; o.fol=follow&&followTarget===id;
+    drawAisShip(o,a,aisGrp(a),gc,gd,now-a.t>Math.max(0.5,AO.lostMin)*60000);
+    if(a.risk&&!hull){ ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.strokeStyle='#d50000'; ctx.lineWidth=2.5; ctx.stroke(); }
+    if(o.fol&&!hull){ ctx.beginPath(); ctx.arc(x,y,rr+2,0,7); ctx.strokeStyle='#00e676'; ctx.lineWidth=2.5; ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
+    if(pk&&!hull){ dot(x,y,rr+6,'rgba(0,0,0,0)','#fff'); dot(x,y,rr+4,'rgba(0,0,0,0)','#00b8d4'); }
+    if((set.aisLabel!=='off'&&S.zoom>=11)||a.risk||pk||followTarget===id) names.push([aisLbl(id,a),hull?o.cx+Math.abs(Math.sin(o.r))*o.hl+Math.abs(Math.cos(o.r))*o.hw+6:x+Math.max(9,o.hw+5),(hull?o.cy:y)+4,a.risk?'#b71c1c':(followTarget===id?'#00695c':gd)]); }
+  for(const n of names) label(...n);      // tên vẽ sau cùng để thân tàu bên cạnh không đè lên
   // neo
   if(anchor){ line(ancTrk,'rgba(10,132,214,.65)',1.6); const [x,y]=ll2s(anchor.lat,anchor.lon); const mpp=40075016.686*Math.cos(anchor.lat*D2R)/scale();
     ctx.beginPath(); ctx.arc(x,y,anchor.r/mpp,0,7); ctx.fillStyle=alm.anchor?'rgba(213,0,0,.18)':'rgba(10,132,214,.14)'; ctx.fill();
@@ -1060,7 +1060,7 @@ cv.addEventListener('wheel',e=>{ e.preventDefault(); cancelAnimationFrame(follow
 
 function hit(x,y){ let best=null,bd=28;
   for(const w of wpts){ const [sx,sy]=ll2s(w.lat,w.lon); const d=Math.hypot(sx-x,sy-12-y); if(d<bd){ bd=d; best={type:'w',o:w}; } }
-  for(const [id,a] of ais){ if(a.lat==null||!aisVis(id,a)) continue; const [sx,sy]=ll2s(a.lat,a.lon); const d=Math.hypot(sx-x,sy-y); if(d<bd){ bd=d; best={type:'a',o:a,id}; } }
+  for(const [id,a] of ais){ if(a.lat==null||!aisVis(id,a)) continue; const d=a.aton?Math.hypot(...(([u,v])=>[u-x,v-y])(ll2s(a.lat,a.lon))):aisHitD(a,x,y); if(d<bd){ bd=d; best={type:'a',o:a,id}; } }
   return best; }
 function tap(x,y){ const p=s2ll(x,y);
   if(mode){ modeTap(x,y); return; }
@@ -1070,6 +1070,7 @@ function tap(x,y){ const p=s2ll(x,y);
   const h=hit(x,y); if(!h){ if(wxv){ wxv.pt=p; wxBar(); redraw(); } return; }
   if(h.type==='w') wptPopup(h.o,x,y);
   else { const a=h.o, id=h.id; let s=(a.aton?'Phao AIS':esc(shipType(a.stype)||'Tàu AIS'))+' · MMSI '+fmtMmsi(id)+'<br>Tốc độ '+(a.sog!=null?a.sog.toFixed(1)+' kn':'--')+' · Hướng '+(a.cog!=null&&a.cog<360?fmt3(a.cog)+'°':'--');
+    { const z=a.aton?'':aisSzTxt(a); if(z) s+='<br>'+z; }
     if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,a))+' · P.vị '+fmt3(bearing(fix,a))+'°';
     const c=a.aton?null:cpaOf(a); if(c) s+='<br>'+(a.risk?'<b style="color:#c62828">':'')+'CPA '+fmtNm(c.cpa)+' · TCPA '+(c.tcpa>=0?Math.round(c.tcpa)+' phút':'đang xa dần')+(a.risk?'</b>':'');
     const bt=a.aton?null:bcrTxt(a); if(bt) s+='<br>'+bt;
@@ -2542,7 +2543,7 @@ function decodeAis(line,cid){ const m=/^!(?:AI|BS|AB|AN|SA|AR)(VD[MO]),(\d),(\d)
   const b=sixbits(payload), type=ub(b,0,6), mmsi=ub(b,8,30); const r={mmsi,type,own:m[1]==='VDO'};
   const pos=(lonS,sogS,cogS,hdgS)=>{ const lon=sb(b,lonS,28)/600000, lat=sb(b,lonS+28,27)/600000; if(Math.abs(lon)<=180&&Math.abs(lat)<=90&&(lon!==0||lat!==0)){ r.lon=lon; r.lat=lat; }
     const sog=ub(b,sogS,10); if(sog<1023) r.sog=sog/10; const cog=ub(b,cogS,12); if(cog<3600) r.cog=cog/10; const hdg=ub(b,hdgS,9); if(hdg<360) r.hdg=hdg; };
-  const dims=s=>{ const A=ub(b,s,9),B=ub(b,s+9,9),C=ub(b,s+18,6),D=ub(b,s+24,6); if(A+B>0) r.len=A+B; if(C+D>0) r.beam=C+D; };
+  const dims=s=>{ const A=ub(b,s,9),B=ub(b,s+9,9),C=ub(b,s+18,6),D=ub(b,s+24,6); if(A+B>0) r.len=A+B; if(C+D>0) r.beam=C+D; if(A+B>0) r.dims=[A,B,C,D]; };
   if(type>=1&&type<=3){ if(b.length<137) return null; pos(61,50,116,128); r.cls='A';
     r.nav=ub(b,38,4); const ro=sb(b,42,8); if(ro!==-128){ r.rot=Math.abs(ro)===127?(ro>0?720:-720):Math.sign(ro)*Math.pow(ro/4.733,2); } }
   else if(type===18){ if(b.length<133) return null; pos(57,46,112,124); r.cls='B'; }
@@ -2553,13 +2554,15 @@ function decodeAis(line,cid){ const m=/^!(?:AI|BS|AB|AN|SA|AR)(VD[MO]),(\d),(\d)
     if(b.length>=422) r.dest=txt(b,302,120); }
   else if(type===24){ const part=ub(b,38,2); r.cls='B';
     if(part===0&&b.length>=160) r.name=txt(b,40,120);
-    else if(part===1&&b.length>=162){ r.stype=ub(b,40,8); r.callsign=txt(b,90,42); dims(132); } else return null; }
+    else if(part===1&&b.length>=162){ r.stype=ub(b,40,8); r.callsign=txt(b,90,42); if(!/^98/.test(fmtMmsi(mmsi))) dims(132); }      // xuồng phụ 98…: 30 bit này là MMSI tàu mẹ, không phải kích thước
+    else return null; }
   else if(type===21){ if(b.length<272) return null; r.aton=true; r.atype=ub(b,38,5); r.name=txt(b,43,120);
     const lon=sb(b,164,28)/600000, lat=sb(b,192,27)/600000; if(Math.abs(lon)<=180&&Math.abs(lat)<=90&&(lon!==0||lat!==0)){ r.lon=lon; r.lat=lat; } r.virt=b[269]==='1'; }
   else return null;
   return r; }
-const AIS_KEYS=['lat','lon','sog','cog','hdg','rot','nav','name','callsign','imo','stype','len','beam','draught','dest','eta','cls','aton','atype','virt'];
-function mergeAis(r){ if(set.own.mmsi&&+r.mmsi===+set.own.mmsi) return; const a=ais.get(r.mmsi)||{}; for(const k of AIS_KEYS) if(r[k]!=null&&r[k]!=='') a[k]=r[k]; a.t=Date.now(); ais.set(r.mmsi,a);
+const AIS_KEYS=['lat','lon','sog','cog','hdg','rot','nav','name','callsign','imo','stype','len','beam','dims','draught','dest','eta','cls','aton','atype','virt'];
+function mergeAis(r){ if(set.own.mmsi&&+r.mmsi===+set.own.mmsi) return; let a=ais.get(r.mmsi); if(!a){ a={}; aisRecall(r.mmsi,a); } for(const k of AIS_KEYS) if(r[k]!=null&&r[k]!=='') a[k]=r[k]; a.t=Date.now(); ais.set(r.mmsi,a);
+  if(r.len) a.memT=0; if(!r.aton&&(r.len||r.name||r.stype)) aisRemember(r.mmsi,a);
   if(follow&&!followPaused&&followTarget===r.mmsi&&r.lat!=null&&!g){ keepVesselInView(false); updFollowBar(); }
   redraw(); }
 function handleNmea(line,cid){ line=String(line).trim(); const i=line.search(/[!$]/); if(i<0) return; line=line.slice(i); if(line.length<8||!nmeaOk(line)) return;
@@ -2585,7 +2588,7 @@ function aisDetail(id,bk){ const a=ais.get(+id); if(!a){ toast('Tàu không còn
   const ago=Math.round((Date.now()-a.t)/1000);
   let h=`<table class="w">`+row('MMSI',fmtMmsi(id))+row('Tên tàu',esc(a.name))+row('Hô hiệu',esc(a.callsign))+row('Số IMO',a.imo)+row('Quốc tịch',flagOf(id))+
     row('Loại',a.aton?('Phao AIS'+(a.virt?' (ảo)':'')):esc(shipType(a.stype)))+row('Lớp AIS',a.cls)+row('Trạng thái',a.nav!=null?NAV_ST[a.nav]:null)+
-    row('Kích thước',a.len?`${a.len} × ${a.beam||'?'} m`:null)+row('Mớn nước',a.draught?a.draught.toFixed(1)+' m':null)+row('Cảng đến',esc(a.dest))+row('Dự kiến đến (ETA)',a.eta)+
+    row('Kích thước',a.len?`${a.len} × ${a.beam||'?'} m${a.memT?' (nhớ từ '+dmy(a.memT)+')':''}`:a.aton?null:'Chưa nhận được')+row('Mớn nước',a.draught?a.draught.toFixed(1)+' m':null)+row('Cảng đến',esc(a.dest))+row('Dự kiến đến (ETA)',a.eta)+
     row('Vị trí',a.lat!=null?fmtPos(a):null)+row('Tốc độ (SOG)',a.sog!=null?a.sog.toFixed(1)+' kn':null)+row('Hướng đi (COG)',a.cog!=null?fmt3(a.cog)+'°':null)+
     row('Mũi tàu (HDG)',a.hdg!=null?fmt3(a.hdg)+'°':null)+row('Tốc độ quay trở (ROT)',a.rot!=null?(Math.abs(a.rot)>=720?(a.rot>0?'quay phải nhanh':'quay trái nhanh'):(a.rot>0?'+':'')+a.rot.toFixed(1)+'°/phút'):null)+
     row('Khoảng cách',fix&&a.lat!=null?fmtNm(distNm(fix,a))+' · P.vị '+fmt3(bearing(fix,a))+'°':null)+
@@ -2612,6 +2615,59 @@ function aisGrp(a){ if(a.aton) return 'aton'; const t=a.stype; if(t===30) return
   if((t>=40&&t<50)||(t>=20&&t<30)) return 'hsc'; if(t===36||t===37) return 'yacht'; if((t>=31&&t<=35)||(t>=50&&t<=55)||t===58) return 'serv'; return 'other'; }
 const aisCol=g=>AISPAL.includes(set.aiso.col[g])?set.aiso.col[g]:AISG[g][1];
 const aisDark=(()=>{ const m={}; return c=>m[c]||(m[c]='#'+[1,3,5].map(i=>Math.round(parseInt(c.substr(i,2),16)*.42).toString(16).padStart(2,'0')).join('')); })();      // chữ và vạch: cùng màu nhưng sẫm để đọc được trên nền biển
+/* ================= Kích thước mục tiêu AIS =================
+   Nhìn xa: tam giác to nhỏ theo chiều dài thật. Phóng gần: thân tàu đúng tỷ lệ, đặt theo vị trí ăng ten (A mũi, B lái, C trái, D phải) trong bản tin AIS.
+   Chỉ chuyển sang thân tàu khi nó dài hơn tam giác, nên phóng to dần thì hình lớn dần, không bị nhỏ đột ngột. */
+if(!['auto','same'].includes(set.aiso.szMode)) set.aiso.szMode='auto'; if(!['s','m','l'].includes(set.aiso.sz)) set.aiso.sz='m';
+const AISZ={s:.78,m:1,l:1.32};
+/* Kích thước dùng để vẽ. Nhiều tàu khai sai (0, 1 × 1, rộng hơn dài…): bỏ số vô lý, thiếu bề rộng thì ước theo chiều dài */
+function aisDim(a){ const L=+a.len||0; let B=+a.beam||0, d=Array.isArray(a.dims)?a.dims:null; if(!(L>=3&&L<=460)) return null;
+  const bad=!(B>0)||L/B<1.2||L/B>14; if(bad) B=L/(L<30?3.3:L<80?4.5:6.5);
+  const mid=!d||(!d[0]&&!d[2]);                                        // A = C = 0: tàu không khai vị trí ăng ten, coi như ở giữa
+  return {L,B,f:mid?0:(d[0]-d[1])/2,s:mid||bad?0:(d[3]-d[2])/2}; }
+/* Hướng để vẽ mũi tàu; null = không biết */
+const aisHead=a=>a.hdg!=null&&a.hdg<360?a.hdg:(a.cog!=null&&a.cog<360&&(a.sog==null||a.sog>=.5)?a.cog:null);
+/* Chiều dài tam giác (px) */
+function aisSymT(a,D){ if(set.aiso.szMode==='same') return 22*AISZ[set.aiso.sz]; const L=D?D.L:0, zf=Math.max(.62,Math.min(1,.62+(S.zoom-7)*.095));
+  return Math.max(11,(L?8.5+1.6*Math.sqrt(L):(a.cls==='B'?15:20))*AISZ[set.aiso.sz]*zf); }
+/* Hình của một tàu trên màn hình: kind hull | tri | dot; (cx,cy) tâm hình; hl, hw nửa dài, nửa rộng (px) */
+function aisGeo(a){ const [x,y]=ll2s(a.lat,a.lon), D=aisDim(a), h=aisHead(a), T=aisSymT(a,D);
+  if(D&&h!=null&&set.aiso.szMode!=='same'){ const mpp=40075016.686*Math.cos(a.lat*D2R)/scale(), Lp=D.L/mpp;
+    if(Lp>=Math.max(24,T*1.05)){ const r=(h-mapRotDeg)*D2R, c=Math.cos(r), s=Math.sin(r), f=D.f/mpp, t=D.s/mpp; return {kind:'hull',x,y,cx:x+f*s+t*c,cy:y-f*c+t*s,hl:Lp/2,hw:Math.max(3,D.B/mpp/2),r,L:D.L}; } }
+  if(h==null) return {kind:'dot',x,y,cx:x,cy:y,hl:T*.36,hw:T*.36,r:0,L:D?D.L:0};
+  return {kind:'tri',x,y,cx:x,cy:y,hl:T/2,hw:set.aiso.szMode==='same'?T*.318:4+T*.14,r:(h-mapRotDeg)*D2R,L:D?D.L:0}; }
+/* Dáng thân tàu nhìn từ trên (mũi hướng lên, tâm 0,0) */
+function hullPath(g,l,w){ const n=v=>v.toFixed(1), q=(b,k,s)=>`M0 ${n(-l)}Q${n(w*k)} ${n(-l+b*.45)} ${n(w)} ${n(-l+b)}V${n(l-s)}Q${n(w)} ${n(l)} ${n(w-s)} ${n(l)}H${n(-w+s)}Q${n(-w)} ${n(l)} ${n(-w)} ${n(l-s)}V${n(-l+b)}Q${n(-w*k)} ${n(-l+b*.45)} 0 ${n(-l)}Z`;
+  if(g==='cargo') return q(Math.min(l*.36,w*2),.8,w*.18); if(g==='tank') return q(Math.min(l*.3,w*1.5),1.05,w*.35); if(g==='pass') return q(Math.min(l*.55,w*2.8),.72,w*.55);
+  if(g==='yacht'||g==='hsc') return q(Math.min(l*1.1,w*4),.7,w*.3); if(g==='serv') return q(Math.min(l*.7,w*1.7),1,w*.7); return q(Math.min(l*.7,w*2.3),.85,w*.35); }
+/* Chi tiết trên boong để nhận ra loại tàu, chỉ vẽ khi hình đủ lớn */
+function hullDeck(g,l,w){ const R=(x0,y0,x1,y1)=>`M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z`;
+  if(g==='cargo'){ let p=R(-w*.72,l*.66,w*.72,l*.86); const a=-l*.6, n=Math.max(2,Math.min(5,Math.round(l/w*.7))), st=(l*.6-a)/n; for(let i=0;i<n;i++) p+=R(-w*.6,a+i*st+st*.08,w*.6,a+(i+1)*st-st*.08); return [p,'']; }      // ca bin sau lái, các hầm hàng
+  if(g==='tank') return [R(-w*.72,l*.64,w*.72,l*.86),`M0 ${(-l*.72).toFixed(1)}V${(l*.6).toFixed(1)}M${(-w*.6).toFixed(1)} 0H${(w*.6).toFixed(1)}`];                                                                   // ca bin sau lái, đường ống dọc boong
+  if(g==='pass') return [R(-w*.68,-l*.42,w*.68,l*.8),'']; if(g==='serv') return [R(-w*.55,-l*.38,w*.55,l*.12),'']; if(g==='fish') return [R(-w*.55,l*.05,w*.55,l*.55),''];
+  if(g==='yacht') return ['',`M0 ${(-l*.75).toFixed(1)}V${(l*.7).toFixed(1)}`]; return [R(-w*.55,l*.3,w*.55,l*.72),'']; }
+function drawAisShip(o,a,g,gc,gd,stale){ const G=o.G, fill=stale?'rgba(120,120,120,.75)':a.risk?'rgba(213,0,0,.9)':gc; ctx.save(); ctx.translate(o.cx,o.cy); ctx.rotate(o.r);
+  if(o.kind==='hull'){ const p=new Path2D(hullPath(g,o.hl,o.hw)), out=stale?'#455a64':a.risk?'#7f0000':gd, ring=(c,w)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.stroke(p); }; ctx.lineJoin='round';
+    if(o.pick) ring('#00b8d4',9); else if(o.fol) ring('#00e676',8); else if(a.risk) ring('rgba(213,0,0,.45)',9); ring('#fff',3.4); ctx.fillStyle=fill; ctx.fill(p); ring(out,1.4);
+    if(o.hl>=26&&o.hw>=4){ const [r,l]=hullDeck(g,o.hl,o.hw); if(r){ const q=new Path2D(r); ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fill(q); ctx.strokeStyle=out; ctx.lineWidth=.8; ctx.stroke(q); } if(l){ ctx.strokeStyle=out; ctx.lineWidth=1.4; ctx.stroke(new Path2D(l)); } } }
+  else { ctx.beginPath(); if(o.kind==='dot') ctx.arc(0,0,o.hl,0,7); else { const T=o.hl*2; ctx.moveTo(0,-T*.59); ctx.lineTo(o.hw,T*.41); ctx.lineTo(-o.hw,T*.41); ctx.closePath(); }
+    ctx.fillStyle=fill; ctx.fill(); ctx.strokeStyle='#103'; ctx.lineWidth=1.2; ctx.stroke(); if(o.kind==='dot'){ ctx.beginPath(); ctx.arc(0,0,1.7,0,7); ctx.fillStyle='#103'; ctx.fill(); } }
+  ctx.restore(); }
+/* Khoảng cách từ chỗ chạm tới hình tàu: chạm vào bất cứ chỗ nào trên thân đều trúng; hai tàu chồng nhau thì ưu tiên tàu nhỏ */
+function aisHitD(a,x,y){ const o=aisGeo(a); if(o.kind!=='hull') return Math.hypot(o.x-x,o.y-y); const dx=x-o.cx, dy=y-o.cy, c=Math.cos(o.r), s=Math.sin(o.r); return Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-o.hw),Math.max(0,Math.abs(-dx*s+dy*c)-o.hl))+o.L*.005; }
+const aisSzTxt=a=>{ const D=aisDim(a); return D?'Dài '+a.len+' m'+(+a.beam>0?', rộng '+a.beam+' m':''):''; };
+/* Kích thước, tên, loại tàu chỉ phát 6 phút một lần: nhớ lại theo MMSI để lần sau mở app có hình đúng cỡ ngay */
+let aisSt=store.load('aisst',{}), aisStDirty=false; if(!aisSt||typeof aisSt!=='object'||Array.isArray(aisSt)) aisSt={};
+const AISST=['name','callsign','stype','len','beam','dims'];
+function aisRecall(m,a){ const s=aisSt[m]; if(!Array.isArray(s)) return; AISST.forEach((k,i)=>{ if(a[k]==null&&s[i]!=null) a[k]=s[i]; }); a.memT=s[6]||0; }
+function aisRemember(m,a){ const s=AISST.map(k=>a[k]??null), o=aisSt[m], day=Math.floor(Date.now()/864e5)*864e5; if(o&&o[6]===day&&JSON.stringify(o.slice(0,6))===JSON.stringify(s)) return; aisSt[m]=[...s,day]; aisStDirty=true; }
+function aisStSave(){ if(!aisStDirty) return; aisStDirty=false; const k=Object.keys(aisSt); if(k.length>2500) k.sort((x,y)=>aisSt[x][6]-aisSt[y][6]).slice(0,k.length-2000).forEach(x=>delete aisSt[x]); store.save('aisst',aisSt); }
+setInterval(aisStSave,120000); document.addEventListener('visibilitychange',()=>{ if(document.hidden) aisStSave(); });
+/* Hình mẫu trong Cài đặt AIS */
+function aisSzDemo(){ const A=set.aiso, l=[['fish',15],['serv',30],['cargo',90],['tank',180],['cargo',300]]; if(A.szMode==='same') return '';
+  const tri=l.map(([g,L],i)=>{ const T=(8.5+1.6*Math.sqrt(L))*AISZ[A.sz], w=4+T*.14, x=30+i*60; return `<path transform="translate(${x} 32)" d="M0 ${-T*.59}L${w} ${T*.41}H${-w}Z" fill="${aisCol(g)}" stroke="#0a1c28"/><text x="${x}" y="70">${L} m</text>`; }).join('');
+  const hl=l.map(([g,L],i)=>{ const h=6+L*.13, w=Math.max(4,h/(L<40?3:6.2)), x=30+i*60, [r,ln]=hullDeck(g,h,w); return `<g transform="translate(${x} 132)"><path d="${hullPath(g,h,w)}" fill="${aisCol(g)}" stroke="#fff" stroke-width="1.6"/>${h>14?`<path d="${r}" fill="rgba(255,255,255,.55)"/><path d="${ln}" stroke="#0a1c28" fill="none"/>`:''}</g>`; }).join('');
+  return `<svg viewBox="0 0 300 186" style="display:block;width:100%;max-width:380px;margin:2px auto 0;background:#a9cbe0;border-radius:10px" font-family="system-ui,sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#0a3d62">${tri}${hl}</svg>`; }
 let aisPick=null;      // tàu vừa chọn từ mục Tìm: khoanh vòng và luôn hiện dù loại đó đang ẩn
 /* Tàu đang ẩn vẫn được tính CPA. Có nguy cơ đâm va, tín hiệu cứu nạn, tàu đang bám hoặc vừa tìm thì luôn hiện. */
 const aisForce=(id,a)=>a.risk||isSart(id,a)||followTarget===id||(aisPick&&aisPick.id===id);
@@ -2759,7 +2815,12 @@ function showAisSet(back){ if(typeof back==='function') aisSetBack=back; else if
     <div class="cg-row tap" onclick="showAisFind(()=>showAisSet(null))">${ic('search')}<div class="lbl" style="margin-left:12px">Tìm tàu<small>Theo tên, MMSI hoặc hô hiệu</small></div><span class="ch">›</span></div>
     <div class="cg-row tap" onclick="showAisFilter(()=>showAisSet(null))">${ic('filter')}<div class="lbl" style="margin-left:12px">Lọc hiển thị<small>Ẩn bớt loại tàu khi đông</small></div><span class="val">${aisHideTxt()}</span><span class="ch">›</span></div>
     <div class="cg-row tap" onclick="showAisColor(()=>showAisSet(null))">${ic('palette')}<div class="lbl" style="margin-left:12px">Màu mục tiêu<small>Mỗi loại tàu một màu</small></div><span style="display:flex">${['cargo','tank','fish','pass'].map(g=>aisSw(aisCol(g),17)).join('')}</span><span class="ch">›</span></div>
-  </div><div class="card-grp">
+  </div><div class="mgl">Kích thước mục tiêu</div>
+  <div class="seg"><button class="${A.szMode!=='same'?'on':''}" onclick="aisSetSz('szMode','auto')">Theo tàu thật</button><button class="${A.szMode==='same'?'on':''}" onclick="aisSetSz('szMode','same')">Đều nhau</button></div>
+  <div class="seg3" style="margin-top:6px">${[['s','Nhỏ'],['m','Vừa'],['l','To']].map(([k,t])=>`<button class="${A.sz===k?'on':''}" onclick="aisSetSz('sz','${k}')">${t}</button>`).join('')}</div>
+  <div style="margin-top:8px">${aisSzDemo()}</div>
+  <p class="note" style="margin:6px 2px 0">${A.szMode==='same'?'Mọi tàu cùng một cỡ tam giác.':'Nhìn xa: tam giác to nhỏ theo chiều dài tàu. Phóng gần: thân tàu đúng tỷ lệ thật.'} Hình tròn là tàu đứng yên, không rõ mũi hướng nào.</p>
+  <div class="card-grp">
     <div class="cg-row"><div class="lbl">Hiện tàu AIS trên hải đồ</div>${tgHtml(A.show!==false,'set.aiso.show=this.checked;saveSet();updAisOff();redraw()')}</div>
     <div class="cg-sub"><span>Nhãn tàu</span><select onchange="set.aisLabel=this.value;saveSet();redraw()"><option value="name" ${L==='name'?'selected':''}>Tên tàu</option><option value="mmsi" ${L==='mmsi'?'selected':''}>MMSI</option><option value="off" ${L==='off'?'selected':''}>Không</option></select></div>
     <div class="cg-sub"><span>Vạch dự đoán hướng đi</span>${n('avec',A.vecMin)}<span>phút (0 = tắt)</span></div>
@@ -2772,6 +2833,7 @@ function showAisSet(back){ if(typeof back==='function') aisSetBack=back; else if
     <div class="cg-row"><div class="lbl">Chỉ xét tàu trong phạm vi</div>${tgHtml(A.rangeOn,'set.aiso.rangeOn=this.checked;saveSet();checkCpa();redraw()')}</div>
     <div class="cg-sub"><span>Phạm vi</span>${n('arngn',A.rangeNm)}<span>nm</span></div>
   </div><div class="card-grp"><div class="cg-row tap" onclick="showAlarms(showAisSet)"><div class="lbl">Ngưỡng báo động đâm va</div><span class="val">${set.alm.cpa?set.alm.cpaNm+' nm · '+set.alm.tcpaMin+' phút':'Đang tắt'}</span><span class="ch">›</span></div></div>`,aisSetBack||showSettings); }
+function aisSetSz(k,v){ set.aiso[k]=v; saveSet(); redraw(); showAisSet(aisSetBack); }
 function saveAisOpt(){ const n=(id,def,min)=>{ const v=parseFloat(String($(id).value).replace(',','.')); return isFinite(v)&&v>=min?v:def; };
   Object.assign(set.aiso,{lostMin:n('alost',3,0.5),delMin:n('adel',10,1),vecMin:n('avec',10,0),rangeNm:n('arngn',20,0.1),anchKn:n('aancn',0.2,0)});
   saveSet(); checkCpa(); redraw(); toast('Đã lưu'); }
@@ -3083,7 +3145,7 @@ const bs=()=>showSettings(), SIDX=[
  ['Báo động đâm va (CPA, TCPA)','cpa tcpa va chạm collision',()=>showAlarms(bs),'Nguy cơ đâm va'],['Báo trôi neo, canh neo','neo anchor trôi',()=>showAnchor(),''],['Báo nước cạn','độ sâu cạn depth shallow',()=>showAlarms(bs),'Nước cạn'],['Báo lệch tuyến','xte xtd lệch',()=>showAlarms(bs),'Lệch tuyến'],['Báo mất GPS, mất kết nối','gps mất tín hiệu',()=>showAlarms(bs),'Mất GPS'],['Báo sắp tới điểm, vòng tới điểm','waypoint tới điểm bán kính arrival',()=>showAlarms(bs),'điểm'],['Chạy nền khi tắt màn hình','nền pin tắt màn hình background',()=>showAlarms(bs),'Chạy nền'],
  ['Hải đồ trong máy, tải hải đồ','mbtiles kap bản đồ tải thêm tệp thư mục folder chart',()=>showLayers(),''],['Bản đồ nền OpenStreetMap, phao tiêu','osm openseamap phao đèn biển',()=>showLayers(),'OpenStreetMap'],['Màn hình ngày, chạng vạng, đêm đỏ','ban đêm tối sáng đỏ night',()=>showDisplay(),'Màn hình'],['Hướng bản đồ: Bắc, mũi tàu, tuyến','xoay north head up route',()=>showDisplay(),'Hướng bản đồ'],['Hoa la bàn','la bàn compass',()=>showDisplay(),'Hoa la bàn'],['Ô thủy triều trên hải đồ','thủy triều nước tide',()=>showDisplay(),'thủy triều'],['Bám theo tàu','follow tự về tàu',()=>showDisplay(),'Bám theo tàu'],['Kiểu toạ độ (độ phút giây)','tọa độ dms đơn vị',()=>showDisplay(),'Kiểu toạ độ'],['Tốc độ tải hải đồ, tiết kiệm pin','pin nóng máy hiệu năng',()=>showDisplay(),'Tốc độ tải'],
  ['Nhật ký chuyến đi: tự ghi, giữ bao lâu','nhật ký log báo cáo excel 7 30 365 ngày',()=>showLog(),'Giữ nhật ký'],['Vết đi','ghi vết track',()=>showTracks(),''],
- ['Tìm tàu AIS','tìm tàu tên mmsi callsign hô hiệu',()=>showAisFind(bs),''],['Lọc loại tàu','ẩn tàu cá lọc filter',()=>showAisFilter(bs),''],['Màu mục tiêu AIS','màu loại tàu color',()=>showAisColor(bs),''],['Hiện tên tàu AIS','nhãn tên label',()=>showAisSet(bs),'Tên'],['Tàu AIS mất tín hiệu','lost xoá mất tín hiệu',()=>showAisSet(bs),'mất'],
+ ['Tìm tàu AIS','tìm tàu tên mmsi callsign hô hiệu',()=>showAisFind(bs),''],['Lọc loại tàu','ẩn tàu cá lọc filter',()=>showAisFilter(bs),''],['Màu mục tiêu AIS','màu loại tàu color',()=>showAisColor(bs),''],['Kích thước mục tiêu AIS','to nhỏ cỡ tàu size tam giác thân tàu',()=>showAisSet(bs),'Kích thước mục tiêu'],['Hiện tên tàu AIS','nhãn tên label',()=>showAisSet(bs),'Tên'],['Tàu AIS mất tín hiệu','lost xoá mất tín hiệu',()=>showAisSet(bs),'mất'],
  ['Kết nối AIS, GPS tàu, máy lái','wifi tcp udp com usb baud nmea signalk autopilot bluetooth',()=>showConns(),''],['Nguồn vị trí GPS','gps máy tàu ais nguồn',()=>showSources(),''],['Hiệu chỉnh la bàn','la bàn độ lệch compass con quay rot',()=>showSources(),'la bàn'],
  ['Tự tải dự báo gió, sóng','thời tiết gió sóng wifi noaa offline',()=>showWeather(),'Tự tải'],['Sao lưu, khôi phục, chuyển máy','backup gpx sao lưu khôi phục',()=>showGpx(),''],['Bản quyền, mã kích hoạt','bản quyền id máy mã kích hoạt mua',()=>showLicense(),''],['Phiên bản, liên hệ','zalo điện thoại hỗ trợ version',()=>showInfo(),''] ];
 const sPl=s=>plain(s).toLowerCase();

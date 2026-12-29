@@ -48,6 +48,8 @@ CÔNG CỤ MỚI
   Số cập nhật 10 lần/giây, gộp GPS, la bàn và tốc độ quay (ROT hoặc con quay điện thoại). Dòng dưới cùng báo sai số ước lượng.
   Trên điện thoại: đặt máy cố định, cạnh trên chĩa về mũi tàu, và chỉnh la bàn máy trước khi dùng.
 - Màn hình ngày / chạng vạng / đêm đỏ: nút ở góc trên bên phải.
+- Tàu AIS to nhỏ theo chiều dài thật; phóng gần thì vẽ thân tàu đúng tỷ lệ. Hình tròn là tàu đứng yên, không rõ mũi.
+  Chỉnh ở Cài đặt > Hiển thị tàu AIS > Kích thước mục tiêu.
 - Cài đặt có ô tìm: gõ neo, cpa, dầu, đêm…
 - Sao lưu, chuyển máy: một tệp chứa điểm, tuyến, vết, nhật ký và cài đặt.
 
