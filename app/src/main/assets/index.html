@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.41';
+const APP_VER='1.42';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -3195,7 +3195,7 @@ function showGpx(){ openPanel('Sao lưu, chuyển máy',`<div class="mgl" style=
   <p class="note">Gồm điểm, tuyến, vết, nhật ký và mọi cài đặt trong một tệp .json. Không gồm tệp hải đồ và bản quyền (bản quyền gắn với từng máy).</p>
   <div class="mgl">Tệp GPX, dùng chung với phần mềm khác</div><div class="grid"><button class="b p" onclick="exportGpx()">${ic('up')}Xuất tất cả</button><button class="b" onclick="NA?NA.importGpx():toast('Chỉ dùng được trong app')">${ic('down')}Nhập tệp</button></div>
   <p class="note"><b>Nhập:</b> thêm điểm, tuyến, vết từ tệp .gpx (từ máy định vị, Navionics, OpenCPN…) vào app, không xoá dữ liệu đang có.<br><b>Xuất:</b> lưu toàn bộ ${wpts.length} điểm, ${routes.length} tuyến, ${tracks.length} vết ra một tệp .gpx để sao lưu hoặc chuyển sang máy khác.</p>`,showSettings); }
-function showInfo(){ openPanel('Thông tin',`<div class="info"><p style="font-size:18px"><b>Hải đồ VN</b> · phiên bản ${APP_VER}${PC?' · Windows':''}</p>
+function showInfo(){ openPanel('Thông tin',`<div class="info"><p style="font-size:18px"><b>Hải đồ VN</b> · phiên bản ${APP_VER}${PC?' · Windows':''}</p>${updInfo?`<div class="grid"><button class="b p" style="grid-column:span 2" onclick="closePanel();updShow(updInfo,true)">Có bản mới ${esc(updInfo.ver)} – Cập nhật</button></div>`:''}
   <p>Phần mềm tạo bởi <b>Mr Công</b><br><b>0586 568 569</b></p>
   <p onclick="showLicense()" style="cursor:pointer">Bản quyền: <b>${licSt.ok?(licSt.type==='paid'?'Đã kích hoạt':'Dùng thử')+' – còn '+fmtLeft(licSt.exp-licNow()):'chưa kích hoạt'}</b> ›</p>
   <p>Chuyên cung cấp:<br>• Phần mềm hàng hải<br>• Máy tính bảng, iPad đi biển<br>• AIS Pilot Plug Wi‑Fi và thiết bị AIS<br>• Lắp đặt, hướng dẫn sử dụng…</p>
@@ -3351,16 +3351,35 @@ function playLicInit(){licSt.id="PLAY";playSync();
 
 if(window.IS_PLAY)playLicInit();else licInit();
 
-/* ================= Thông báo có phiên bản mới =================
-   Máy chủ bản quyền trả về j.upd = {ver,url,note,msg} khi máy đang dùng bản cũ hơn bản anh khai ở trang quản lý. */
-let updInfo=null;
-function updShow(u){ updInfo=u||null; const old=$('updbar'); if(!u){ if(old) old.remove(); return; }
-  const snz=store.load('updsnz')||{}; if(snz.ver===u.ver&&Date.now()-snz.t<24*3600000) return;   // "Để sau": nhắc lại sau 24 giờ
-  const b=old||document.createElement('div'); b.id='updbar';
+/* ================= Có phiên bản mới + tự cập nhật =================
+   Máy chủ bản quyền trả về j.upd = {ver,url,note,msg,size,sha256} khi máy đang dùng bản cũ hơn bản đã phát hành ở trang quản lý.
+   Có đủ size + sha256 và app có window.Updater (APK phát trực tiếp, Windows) thì nút là "Cập nhật ngay": phần lõi tự tải,
+   kiểm tra tệp rồi cài, báo tiến độ qua onUpd. Không thì mở link tải như trước. */
+let updInfo=null, updBusy=false;
+const updAuto=u=>!!(window.Updater&&u&&u.size>0&&/^[0-9a-f]{64}$/.test(u.sha256||'')&&String(u.url).startsWith(LIC_URL+'/dl/'));
+const updMB=n=>Math.max(1,Math.round(n/1048576));
+function updShow(u,force){ if(updBusy) return; updInfo=u||null; const old=$('updbar'); if(!u){ if(old) old.remove(); return; }
+  const snz=store.load('updsnz')||{}; if(!force&&snz.ver===u.ver&&Date.now()-snz.t<24*3600000) return;   // "Để sau": nhắc lại sau 24 giờ
+  const auto=updAuto(u), b=old||document.createElement('div'); b.id='updbar';
   b.style.cssText='position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));z-index:60;background:#0f3b5f;color:#fff;border:2px solid #4fc3f7;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:15px;line-height:1.4';
-  b.innerHTML='<b style="font-size:16px">⬆️ Có phiên bản mới '+esc(u.ver)+'</b><div style="margin:4px 0 10px;opacity:.9">Máy đang dùng bản '+esc(APP_VER)+(u.note?'. '+esc(u.note):'')+'</div><div style="display:flex;gap:8px"><button class="b p" style="flex:1" onclick="updGo()">⬇ Tải về</button><button class="b" id="updlater" style="flex:1" onclick="updLater()">Để sau</button></div>';
+  b.innerHTML='<b style="font-size:16px">⬆️ Có phiên bản mới '+esc(u.ver)+'</b><div style="margin:4px 0 10px;opacity:.9">Máy đang dùng bản '+esc(APP_VER)+(u.note?'. '+esc(u.note):'')+(auto?'<br>Dung lượng tải: '+updMB(u.size)+' MB':'')+'</div><div style="display:flex;gap:8px"><button class="b p" id="updgo" style="flex:1" onclick="updGo()">⬇ '+(auto?'Cập nhật ngay':'Tải về')+'</button><button class="b" id="updlater" style="flex:1" onclick="updLater()">Để sau</button></div>';
   if(!old) document.body.appendChild(b); }
-function updGo(){ if(!updInfo) return; if(updInfo.url) openUrl(updInfo.url); else openUrl('https://zalo.me/0586568569'); }
+function updGo(){ const u=updInfo; if(!u||updBusy) return;
+  if(!updAuto(u)){ openUrl(u.url||'https://zalo.me/0586568569'); return; }
+  const run=()=>{ updBusy=true; updProg('Đang chuẩn bị tải…',0,true); window.Updater.start(JSON.stringify({ver:u.ver,url:u.url,size:u.size,sha256:u.sha256})); };
+  const why=nav?'Đang dẫn đường theo tuyến':anchor?'Đang canh neo':Object.keys(alm).length?'Đang có báo động':'';   // cài xong app phải đóng: đừng để mất cảnh báo giữa chừng mà người lái không biết
+  if(why) actSheet(why,'Khi cài, app sẽ đóng trong vài phút và không cảnh báo được. Nên cập nhật khi tàu đã an toàn.',[['go','Vẫn cập nhật',run,'r'],['later','Để sau',()=>{}]]); else run(); }
+function updProg(txt,pct,stop){ const b=$('updbar'); if(!b) return;
+  if(!$('updpct')) b.innerHTML='<b style="font-size:16px">⬆️ Cập nhật lên bản '+esc(updInfo?updInfo.ver:'')+'</b><div id="updtxt" style="margin:6px 0"></div><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden"><div id="updpct" style="height:100%;width:0;background:#4fc3f7"></div></div><button class="b" id="updstop" style="margin-top:10px;width:100%" onclick="window.Updater.cancel()">Dừng tải</button>';
+  $('updtxt').textContent=txt; $('updpct').style.width=pct+'%'; $('updstop').style.display=stop?'':'none'; }
+window.onUpd=function(e){ if(!e) return;
+  if(e.st==='dl'){ const p=e.size>0?Math.min(100,Math.floor(e.done*100/e.size)):0; updProg('Đang tải '+p+'% ('+updMB(e.done)+'/'+updMB(e.size)+' MB)',p,true); }
+  else if(e.st==='verify') updProg('Đã tải xong, đang kiểm tra tệp…',100);
+  else if(e.st==='perm') updProg('Bật "Cho phép từ nguồn này" cho Hải đồ VN rồi bấm quay lại, app sẽ tự cài tiếp.',100);
+  else if(e.st==='install'){ saveAll(); updProg(PC?'Đang cài đặt, app sẽ tự đóng rồi mở lại…':'Đang chuẩn bị cài đặt…',100); }
+  else if(e.st==='confirm') updProg('Bấm "Cập nhật" trong hộp của Android để cài.',100);
+  else if(e.st==='done') updProg('Đã cài xong. Hãy mở lại app.',100);
+  else if(e.st==='err'){ updBusy=false; updShow(updInfo,true); toast(e.msg||'Không cập nhật được'); const t=$('updbar'); if(t){ const d=document.createElement('div'); d.id='upderr'; d.style.cssText='margin-top:10px;color:#ffd180'; d.textContent=e.msg||'Không cập nhật được'; t.appendChild(d); } } };
 function updLater(){ if(updInfo) store.save('updsnz',{ver:updInfo.ver,t:Date.now()}); const b=$('updbar'); if(b) b.remove(); }
 
 /* ================= Khởi động ================= */

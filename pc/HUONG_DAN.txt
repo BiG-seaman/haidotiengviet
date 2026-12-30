@@ -73,6 +73,10 @@ DỮ LIỆU
   (dán đường dẫn này vào thanh địa chỉ của File Explorer để mở). Sao lưu thư mục này là giữ được dữ liệu.
 - Có thể dùng chức năng Xuất GPX / Nhập GPX để chuyển điểm, tuyến, vết giữa điện thoại và máy tính.
 
+CẬP NHẬT PHIÊN BẢN
+- Có bản mới thì hiện khung "Có phiên bản mới". Bấm "Cập nhật ngay": chương trình tự tải, kiểm tra, cài rồi mở lại.
+- Mất mạng giữa chừng: bấm lại để tải tiếp phần còn lại. Điểm, tuyến, vết, cài đặt và bản quyền được giữ nguyên.
+
 LIÊN HỆ
 - Phần mềm tạo bởi Mr Công – 0586 568 569.
 - Ứng dụng chỉ hỗ trợ tham khảo, không thay thế hải đồ chính thức và thiết bị hàng hải.

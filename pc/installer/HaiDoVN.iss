@@ -49,6 +49,8 @@ Name: "{autodesktop}\Hải đồ VN"; Filename: "{app}\HaiDoVN.exe"; Tasks: desk
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Đang cài Microsoft WebView2 (cần mạng)…"; Check: NeedWebView2; Flags: waituntilterminated
 Filename: "{app}\HaiDoVN.exe"; Description: "Mở Hải đồ VN"; Flags: nowait postinstall skipifsilent
+; khách bấm "Cập nhật ngay" trong app (app gọi bộ cài với /SILENT /UPDATE=1): cài xong tự mở lại
+Filename: "{app}\HaiDoVN.exe"; Flags: nowait; Check: IsUpdate
 
 [Code]
 const WV = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
@@ -56,6 +58,10 @@ function Has(Root: Integer; Key: String): Boolean;
 var V: String;
 begin
   Result := RegQueryStringValue(Root, Key, 'pv', V) and (V <> '') and (V <> '0.0.0.0');
+end;
+function IsUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:UPDATE|0}') = '1');
 end;
 function NeedWebView2: Boolean;
 begin

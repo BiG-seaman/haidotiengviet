@@ -65,6 +65,10 @@ jobs:
           gradle bundleRelease --no-daemon -Pplay=true -PplaySdk=36 -PvCode=$VC
           [ -n "$PLAY_KS" ] && rm -f "$PLAY_KS"; true
           ls -la app/build/outputs/bundle/release/
+          # Google cam app tren Play tu cai APK: ban CH Play khong duoc co quyen nay
+          m=$(find app/build/intermediates -name AndroidManifest.xml -path '*elease*' -path '*merged*')
+          [ -n "$m" ] || { echo "::error::Khong thay manifest de kiem tra"; exit 1; }
+          if grep -lE 'REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION' $m; then echo "::error::Ban CH Play con quyen tu cai APK"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: HaiDoVN-CHPlay-aab-vc${{ env.VC }}

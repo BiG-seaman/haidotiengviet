@@ -10,7 +10,7 @@ Dùng chung giao diện (web/index.html) với app Android. Phần này thay cho
 Cửa sổ dùng Microsoft Edge WebView2 (qua pywebview). Nếu không có, mở bằng Edge/trình duyệt.
 """
 import base64, hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
-import pathlib, secrets, shutil, tempfile, urllib.parse, urllib.request, webbrowser
+import pathlib, secrets, shutil, tempfile, urllib.error, urllib.parse, urllib.request, webbrowser
 
 APP_NAME = "Hải đồ VN"
 UA = "HaiDoVN-PC/1.0 (Windows; ung dung hai do ca nhan)"
@@ -959,6 +959,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if p == "/api/drive_cancel":
                 DRIVE["cancel"] = True
                 return self.send(204)
+            if p == "/api/update":
+                if not UPDATE["busy"]:
+                    UPDATE["busy"] = True
+                    UPDATE["cancel"] = False
+                    threading.Thread(target=update_run, args=(b,), daemon=True).start()
+                return self.send(204)
+            if p == "/api/update_cancel":
+                UPDATE["cancel"] = True
+                return self.send(204)
             return self.send(404)
         except Exception as e:
             log("POST", p, e)
@@ -1067,6 +1076,134 @@ def drive_run(body):
         DRIVE["busy"] = False
     EV.send("onDriveDone", ok, skip, fail, "Đã dừng tải" if DRIVE["cancel"] else err)
     EV.send("onChartsChanged")
+
+
+# ---------------- Tự cập nhật: tải bộ cài từ máy chủ, kiểm tra SHA-256, cài ngầm rồi mở lại ----------------
+UPDATE = {"busy": False, "cancel": False}
+UPDATE_DIR = os.path.join(ROOT, "update")
+UPDATE_BASE = "https://haido-license.cong0586568569.workers.dev/dl/"
+
+
+class UpdateStop(Exception):
+    """Dừng cập nhật, kèm câu báo cho khách."""
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def update_fetch(url, part, size, sleep=time.sleep):
+    """Tải tiếp được khi rớt mạng (Range). Xong thì tệp part dài đúng size."""
+    opener = urllib.request.build_opener(NoRedirect)
+    for attempt in range(5):
+        try:
+            have = os.path.getsize(part) if os.path.exists(part) else 0
+            if have > size:
+                os.remove(part)
+                have = 0
+            if have == size:
+                return
+            req = urllib.request.Request(url, headers={"User-Agent": UA, **({"Range": "bytes=%d-" % have} if have else {})})
+            with opener.open(req, timeout=30) as r:
+                if r.status == 200:
+                    have = 0
+                last = 0
+                with open(part, "ab" if have else "wb") as o:
+                    while True:
+                        if UPDATE["cancel"]:
+                            raise UpdateStop("Đã dừng tải. Lần sau sẽ tải tiếp phần còn lại.")
+                        d = r.read(1 << 18)
+                        if not d:
+                            break
+                        o.write(d)
+                        have += len(d)
+                        if have > size:
+                            raise UpdateStop("Tệp trên máy chủ không khớp. Liên hệ Mr Công 0586 568 569.")
+                        if time.time() - last > 0.3:
+                            last = time.time()
+                            EV.send("onUpd", {"st": "dl", "done": have, "size": size})
+            if have == size:
+                return
+            raise IOError("mất kết nối")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise UpdateStop("Máy chủ chưa có tệp cập nhật này. Liên hệ Mr Công 0586 568 569.")
+            log("update http", e.code)
+        except OSError as e:
+            log("update", e)
+        if attempt < 4:
+            sleep(2 * (attempt + 1))
+    raise UpdateStop("Mạng yếu hoặc mất mạng. Bấm Cập nhật ngay để tải tiếp phần còn lại.")
+
+
+def update_get(info):
+    """Tải + kiểm tra, trả về đường dẫn bộ cài đã đúng SHA-256."""
+    url, sha, size = str(info.get("url", "")), str(info.get("sha256", "")).lower(), int(info.get("size") or 0)
+    if not url.startswith(UPDATE_BASE) or not re.fullmatch(r"[0-9a-f]{64}", sha) or size <= 0:
+        raise UpdateStop("Thông tin bản cập nhật không hợp lệ.")
+    os.makedirs(UPDATE_DIR, exist_ok=True)
+    out, part = os.path.join(UPDATE_DIR, "HaiDoVN-Setup-%s.exe" % sha[:16]), os.path.join(UPDATE_DIR, sha[:16] + ".part")
+    for f in os.listdir(UPDATE_DIR):             # bỏ các bản tải dở của phiên bản khác
+        if sha[:16] not in f:
+            try:
+                os.remove(os.path.join(UPDATE_DIR, f))
+            except OSError:
+                pass
+    if os.path.exists(out):
+        if os.path.getsize(out) == size and file_sha256(out) == sha:
+            return out
+        os.remove(out)
+    have = os.path.getsize(part) if os.path.exists(part) else 0
+    need = size - have + size * 3 + (100 << 20)      # phần còn tải + chỗ giải nén khi cài
+    if shutil.disk_usage(UPDATE_DIR).free < need:
+        raise UpdateStop("Không đủ ổ đĩa: cần trống khoảng %d MB." % (need >> 20))
+    update_fetch(url, part, size)
+    EV.send("onUpd", {"st": "verify"})
+    if file_sha256(part) != sha:
+        os.remove(part)
+        raise UpdateStop("Tệp tải về bị lỗi. Hãy bấm Cập nhật ngay để tải lại.")
+    os.replace(part, out)
+    return out
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for d in iter(lambda: f.read(1 << 20), b""):
+            h.update(d)
+    return h.hexdigest()
+
+
+def update_run(body):
+    try:
+        exe = update_get(json.loads(body or "{}"))
+        if sys.platform != "win32":
+            raise UpdateStop("Chỉ cài được trên Windows.")
+        EV.send("onUpd", {"st": "install"})
+        time.sleep(1.5)                               # kịp hiện chữ "đang cài" và lưu dữ liệu
+        update_install(exe)
+    except UpdateStop as e:
+        EV.send("onUpd", {"st": "err", "msg": str(e)})
+    except Exception as e:
+        log("update", repr(e))
+        EV.send("onUpd", {"st": "err", "msg": "Không cập nhật được: %s" % e})
+    finally:
+        UPDATE["busy"] = False
+
+
+def update_install(exe):
+    """Chạy bộ cài ngầm rồi thoát hẳn app để bộ cài thay tệp."""
+    import ctypes, subprocess
+    # PyInstaller để lại biến môi trường và thư mục DLL của bản đang chạy; bộ cài (rồi app mới do nó mở) không được thừa hưởng
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("_PYI", "_MEI"))}
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
+    # /SILENT: chỉ hiện thanh tiến độ; /UPDATE=1: cài xong tự mở lại app (xem [Run] trong HaiDoVN.iss)
+    subprocess.Popen([exe, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"], close_fds=True, env=env,
+                     creationflags=0x00000008 | 0x00000200, cwd=os.path.dirname(exe))     # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    log("update: chay bo cai", exe)
+    time.sleep(0.5)
+    os._exit(0)                                   # nhả tệp trong thư mục cài để bộ cài thay
 
 
 def device_id():
@@ -1376,6 +1513,8 @@ def main():
     log("start", url)
     if "--selftest" in sys.argv:
         sys.exit(selftest(url))
+    if "--update-with" in sys.argv:    # thử bước cài khi build: HaiDoVN.exe --update-with <bộ cài>
+        update_install(os.path.abspath(sys.argv[sys.argv.index("--update-with") + 1]))
     if "--serve" in sys.argv:          # chỉ chạy máy chủ (để thử nghiệm)
         say(url)
         while True:

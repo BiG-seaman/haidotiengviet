@@ -36,6 +36,8 @@
     deviceId:()=>{ try{ const x=sx('GET','/api/deviceid'); return x.status===200?x.responseText:''; }catch(e){ return ''; } },
     ready:()=>{}
   };
+  // tự cập nhật: phần lõi tải bộ cài, kiểm tra rồi cài ngầm; báo tiến độ qua window.onUpd
+  window.Updater={ start:j=>{ post('/api/update',j); }, cancel:()=>{ post('/api/update_cancel'); } };
   // sự kiện từ phần lõi: NMEA, trạng thái kết nối, thông báo, hải đồ thay đổi
   const early=[]; const run=m=>{ try{ const f=window[m.fn]; if(typeof f==='function') f.apply(null,m.args||[]); }catch(_){} };
   window.addEventListener('load',()=>{ setTimeout(()=>{ while(early.length) run(early.shift()); },300); });

@@ -59,6 +59,7 @@ public class MainActivity extends Activity implements LocationListener {
     WebView web;
     PhoneSensors psens;
     PlayStore playStore;
+    Updater updater;                // tự cập nhật (chỉ bản APK phát trực tiếp)
     // ---- chạy nền khi đi biển ----
     boolean bgWanted = false, resumed = false;
     final Runnable bgTick = new Runnable() {
@@ -174,6 +175,8 @@ public class MainActivity extends Activity implements LocationListener {
         });
         web.addJavascriptInterface(new Bridge(), "Android");
         if (BuildConfig.PLAY) { playStore = new PlayStore(this, web); web.addJavascriptInterface(playStore, "PlayStore"); }
+        updater = new Updater(this);
+        updater.attach();
         web.loadUrl("https://" + HOST + "/index.html");
 
         psens = new PhoneSensors(this, this::js);
@@ -246,6 +249,7 @@ public class MainActivity extends Activity implements LocationListener {
         bgApply();
         if (psens != null) psens.resume();
         if (playStore != null) playStore.onResume();
+        if (updater != null) updater.onResume();
         if (!gpsOn && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) startGps();
     }
 
@@ -260,6 +264,7 @@ public class MainActivity extends Activity implements LocationListener {
     protected void onDestroy() {
         if (psens != null) psens.stop();
         if (playStore != null) playStore.destroy();
+        if (updater != null) updater.destroy();
         ui.removeCallbacks(bgTick);
         try { unregisterReceiver(stopRx); } catch (Exception ignored) {}
         NavService.stop(this);

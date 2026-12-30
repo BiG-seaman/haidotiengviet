@@ -11,12 +11,23 @@ android {
         applicationId(project.findProperty('appId') ?: 'vn.haido.mo')
         minSdk 24
         targetSdk((project.findProperty('playSdk') ?: '36') as int)
-        versionCode((project.findProperty('vCode') ?: '42') as int)
-        versionName '1.41'
+        versionCode((project.findProperty('vCode') ?: '43') as int)
+        versionName '1.42'
         // true = bản CH Play (dùng thử 15 ngày + gói năm Google Play Billing thay cho mã bản quyền)
         buildConfigField 'boolean', 'PLAY', ((project.findProperty('play') ?: 'false') == 'true').toString()
     }
     buildFeatures { buildConfig true }
+
+    // Phần tự cập nhật (tải + cài APK) chỉ có trong bản APK phát trực tiếp. Bản CH Play (-Pplay=true) dùng lớp rỗng và
+    // không có quyền REQUEST_INSTALL_PACKAGES, vì Google cấm app trên Play tự cập nhật bằng đường khác.
+    def isPlay = (project.findProperty('play') ?: 'false') == 'true'
+    sourceSets {
+        main.java.srcDirs += (isPlay ? 'src/playstore/java' : 'src/direct/java')
+        if (!isPlay) {
+            debug.manifest.srcFile 'src/direct/AndroidManifest.xml'
+            release.manifest.srcFile 'src/direct/AndroidManifest.xml'
+        }
+    }
 
     // Khoá ký riêng (lấy từ GitHub Secrets, không nằm trong mã nguồn) cho cả APK phát hành và bản CH Play.
     // Không còn dùng debug.keystore công khai: không ai khác ký được APK cài đè lên máy người dùng.
