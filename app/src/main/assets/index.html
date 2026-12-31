@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.43';
+const APP_VER='1.44';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -826,7 +826,7 @@ function setPerf(m){ set.perf=m; saveSet(); P=perf(); lastView=''; redraw(); }
 
 /* Thứ tự lớp MBTiles: tệp ít chi tiết (zoom thấp) nằm dưới, tệp chi tiết nằm trên; người dùng có thể đổi */
 function orderedCharts(){ const ord=set.chartOrder||[];
-  const k=c=>{ const i=ord.indexOf(c.id); return i>=0?i:1000+(vecOk(c)?14.5:c.maxzoom)*30+c.minzoom; };       // hải đồ vector vẽ được tới mức 17 dù tệp chỉ ghi tới mức 10
+  const k=c=>{ const i=ord.indexOf(c.id); return i>=0?i:1000+(vecOk(c)&&c.maxzoom>=8?14.5:c.maxzoom)*30+c.minzoom; };       // hải đồ vector vẽ được tới mức 17 dù tệp chỉ ghi tới mức 10
   return charts.slice().sort((a,b)=>k(a)-k(b)); }
 function moveChart(id,d){ const ids=orderedCharts().map(c=>c.id); const i=ids.indexOf(id), j=i+d; if(i<0||j<0||j>=ids.length) return;
   [ids[i],ids[j]]=[ids[j],ids[i]]; set.chartOrder=ids; saveSet(); redraw(); showLayers(); }
@@ -870,7 +870,7 @@ function drawLayer(L,li){
     if(wx<bx0||wx>bx1||ty<by0||ty>by1) continue;
     const px=rot?(tx-x0)*sc:Math.round((tx-x0)*sc), py=rot?(ty-y0)*sc:Math.round((ty-y0)*sc);
     const pw=rot?(sc+0.7):(Math.round((tx+1-x0)*sc)-px), ph=rot?(sc+0.7):(Math.round((ty+1-y0)*sc)-py);
-    if(L.vec) vecNote(L,tz,wx,ty,tx);
+    if(L.vec||L.id.startsWith('m_')) vecNote(L,tz,wx,ty,tx);
     const img=getTile(L,tz,wx,ty,Math.hypot(tx+0.5-cxT,ty+0.5-cyT)+li*0.3);
     if(img){ ctx.drawImage(img,px,py,pw,ph); continue; }
     if(L.nofallback) continue;
@@ -960,7 +960,8 @@ function vecCore(mkCanvas,need){
     for(const o of thin.values()) P.push(o);
     const ltxt=t=>String(t||'').replace(/^\D*?(?=(Fl|F|Oc|Iso|Q|VQ|LFl|Al|Mo|UQ|IQ)\b)/,'').replace(/(\ds)(?=\d)/,'$1 ').replace(/(\dm)(?=\d)/,'$1 ');
     if(O.lit) for(const o of lit.values()){ if(j.z<12&&j.z>=9){ const k=(o.x/18|0)+'_'+(o.y/18|0); if(seen.has('L'+k)) continue; seen.add('L'+k); } const c=[...new Set(o.n.map(p=>String(p.COLOUR||'1').split(',')[0].trim()))], q=o.n[0]; P.push({x:o.x,y:o.y,s:'lit:'+(c.length===1?c[0]:'m'),t:j.z>=12&&O.txt?ltxt(q.object_text_eng)+(o.n.length>1&&c.length>1?' (nhiều góc)':''):'',tp:2,tc:'#8a1c78',z:5,o:'LIGHTS',p:{...keep(q),n:o.n.length>1?o.n.map(p=>[p.COLOUR,p.SECTR1,p.SECTR2,p.object_text_eng]):null}}); }
-    return {bmp:cv.transferToImageBitmap?cv.transferToImageBitmap():cv,pts:P}; }
+    const cov=new Uint8Array(CN*CN); for(let i=0;i<cov.length;i++) cov[i]=im[i*4+3]>127?1:0;      // chỗ nào có hải đồ: để ẩn ký hiệu của tệp nằm dưới
+    return {bmp:cv.transferToImageBitmap?cv.transferToImageBitmap():cv,pts:P,cov}; }
   const num=d=>{ const a=Math.abs(d); return (d<0?'-':'')+(a>=31?Math.round(a):Math.floor(a*10+1e-6)/10); };       // làm tròn xuống: không bao giờ báo sâu hơn thực tế
   const KP=['OBJNAM','NOBJNM','COLOUR','SIGGRP','SIGPER','HEIGHT','VALNMR','VALSOU','INFORM','VERCLR','COMCHA','ORIENT','object_text_eng','ELEVAT','cell_name','symbol','DRVAL1','NATSUR'];
   const keep=p=>{ const o={}; for(const k of KP) if(p[k]!=null) o[k]=p[k]; return o; };
@@ -1012,7 +1013,7 @@ onmessage=async e=>{ const m=e.data; if(m.got){ const f=wait.get(m.got); wait.de
   return vecW; }
 /* ô cùng ô gốc mức 10 vào cùng một luồng, khỏi đọc lại nhiều lần */
 function vecCall(f,j){ const W0=vecInit(), d=Math.max(0,j.z-10), h=Math.abs((j.x>>d)*7+(j.y>>d)*13+j.id.length)%W0.length; return new Promise(r=>{ const k=++vecSeq, t=setTimeout(()=>{ if(vecJob.delete(k)) r(null); },30000); vecJob.set(k,v=>{ clearTimeout(t); r(v); }); W0[h].postMessage({n:vecSeq,f,j}); }); }
-function vecTile(L,z,x,y){ return vecCall('render',{id:L.cid,z,x,y,mz:L.mz,px:DPR>=1.4?512:256,opt:vecOpt()}).then(r=>{ if(!r) return null; const b=r.bmp; b.pts=r.pts; return b; }); }
+function vecTile(L,z,x,y){ return vecCall('render',{id:L.cid,z,x,y,mz:L.mz,px:DPR>=1.4?512:256,opt:vecOpt()}).then(r=>{ if(!r) return null; const b=r.bmp; b.pts=r.pts; b.cov=r.cov; return b; }); }
 function vecPurge(id){ for(const [k,t] of [...tiles]) if(t.vec&&(!id||k.startsWith('m_'+id+'/'))){ if(t.img&&t.img.close) t.img.close(); tiles.delete(k); } vecLbl.sig=''; if(vecW&&id) vecW.forEach(w=>w.postMessage({clear:id})); }
 function setVec(k,v){ set.vec[k]=v; saveSet(); vecPurge(); redraw(); }
 
@@ -1048,10 +1049,15 @@ function vecSym(g,p){ const K='#1c1c1c', M='#b0329b', cone=(y,up,c)=>{ g.beginPa
 const vecLbl={sig:'',l:[]}; let vecVis=[];
 /* Danh sách ô vector đang nhìn thấy, gom lúc vẽ nền */
 function vecNote(L,tz,wx,ty,tx){ vecVis.push({L,tz,wx,ty,tx}); }
-function drawVecPts(){ if(!vecVis.length){ vecHit=[]; return; } const items=[]; let sig='';
-  for(const v of vecVis){ let t=tiles.get(v.L.id+'/'+v.tz+'/'+v.wx+'/'+v.ty), d=0; while(!(t&&t.ok)&&d<3&&v.tz-d>6){ d++; t=tiles.get(v.L.id+'/'+(v.tz-d)+'/'+(v.wx>>d)+'/'+(v.ty>>d)); } if(!t||!t.ok||!t.img.pts) continue; sig+=v.L.id+v.tz+'/'+v.tx+'/'+v.ty+'-'+d+';';
-    items.push([v,t.img.pts,d]); }
-  if(sig!==vecLbl.sig){ const all=[]; for(const [v,pts,d] of items){ const f=1<<d, n=1<<v.tz, ox=v.wx-((v.wx>>d)<<d), oy=v.ty-((v.ty>>d)<<d); for(const p of pts){ const x=p.x*f-ox*256, y=p.y*f-oy*256; if(x<0||y<0||x>=256||y>=256) continue; all.push({p,wx:(v.tx+x/256)/n,wy:(v.ty+y/256)/n,X:v.tx*256+x,Y:v.ty*256+y,lb:false}); } }
+function drawVecPts(){ if(!vecVis.some(v=>v.L.vec)){ vecHit=[]; return; }      // hải đồ ảnh nằm trên cũng được ghi lại, để che ký hiệu của tệp vector bên dưới
+  const items=[]; let sig='';
+  for(const v of vecVis){ let t=tiles.get(v.L.id+'/'+v.tz+'/'+v.wx+'/'+v.ty), d=0; while(!(t&&t.ok)&&d<3&&v.tz-d>0){ d++; t=tiles.get(v.L.id+'/'+(v.tz-d)+'/'+(v.wx>>d)+'/'+(v.ty>>d)); } if(!t||!t.ok||(v.L.vec&&!t.img.pts)) continue; sig+=v.L.id+v.tz+'/'+v.tx+'/'+v.ty+'-'+d+';';
+    items.push([v,v.L.vec?t.img.pts:[],d,v.L.vec?t.img.cov:1]); }
+  if(sig!==vecLbl.sig){ const all=[], lay=[];      // lay: các tệp từ dưới lên trên
+    for(const [v,,d,cov] of items){ let y=lay.find(q=>q.id===v.L.id); if(!y) lay.push(y={id:v.L.id,n:1<<v.tz,m:new Map()}); if(cov) y.m.set(v.tx+'/'+v.ty,[cov,d,v.wx-((v.wx>>d)<<d),v.ty-((v.ty>>d)<<d)]); }
+    // điểm của tệp dưới nằm trong vùng tệp trên đã vẽ thì ẩn: tệp trên chi tiết hơn
+    const under=(i,wx,wy)=>{ for(let j=i+1;j<lay.length;j++){ const L=lay[j], X=wx*L.n, Y=wy*L.n, tx=Math.floor(X), ty=Math.floor(Y), q=L.m.get(tx+'/'+ty); if(!q) continue; if(q[0]===1) return true; const f=1/(1<<q[1]); if(q[0][((Y-ty+q[3])*f*128|0)*128+((X-tx+q[2])*f*128|0)]) return true; } return false; };
+    for(const [v,pts,d] of items){ const li=lay.findIndex(q=>q.id===v.L.id); const f=1<<d, n=1<<v.tz, ox=v.wx-((v.wx>>d)<<d), oy=v.ty-((v.ty>>d)<<d); for(const p of pts){ const x=p.x*f-ox*256, y=p.y*f-oy*256; if(x<0||y<0||x>=256||y>=256) continue; const wx=(v.tx+x/256)/n, wy=(v.ty+y/256)/n; if(li<lay.length-1&&under(li,wx,wy)) continue; all.push({p,wx,wy,X:v.tx*256+x,Y:v.ty*256+y,lb:false}); } }
     // chữ: ưu tiên đèn, phao, hoa tiêu; chữ nào đè lên chữ đã đặt thì bỏ. Cùng một tên chỉ hiện một lần trong 260 px
     const grid=new Map(), names=new Map(), lab=[], key=(a,b)=>a+'_'+b; ctx.font='600 11.5px system-ui,sans-serif'; const put=(x0,y0,x1,y1,test)=>{ for(let a=x0>>6;a<=x1>>6;a++) for(let b=y0>>6;b<=y1>>6;b++){ const l=grid.get(key(a,b)); if(test){ if(l) for(const r of l) if(x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]) return false; } else { if(l) l.push([x0,y0,x1,y1]); else grid.set(key(a,b),[[x0,y0,x1,y1]]); } } return true; };
     for(const q of all) if(q.p.z>=3) put(q.X-6|0,q.Y-10|0,q.X+6|0,q.Y+4|0);
@@ -2395,7 +2401,7 @@ function chartMenu(id){ const l=orderedCharts().reverse(), i=l.findIndex(c=>c.id
 let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'},{key:'auphi',name:'Hải đồ Âu + Phi'}];
 let drvBusy=false;
 function drvCatsHtml(){ return drvCats.map(c=>`<button class="b" ${c.ready===false?'style="opacity:.5"':''} onclick="drvOpen(${jsa(c.key)})">${esc(c.name.replace(/^Hải đồ /,'').replace(/^./,x=>x.toUpperCase()))}</button>`).join(''); }
-async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
+async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{"vec":1}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
 async function drvOpen(key){ if(drvBusy) return toast('Đang tải hải đồ…');
   const c=drvCats.find(x=>x.key===key)||{name:''}; if(c.ready===false) return toast(c.name+': chưa có hải đồ. Liên hệ Mr Công 0586 568 569.');
   if(!NA||!NA.driveDownload) return toast('Chỉ dùng được trong app');
@@ -2406,17 +2412,18 @@ async function drvOpen(key){ if(drvBusy) return toast('Đang tải hải đồ�
   let have={}; try{ have=JSON.parse(NA.driveState()||'{}'); }catch(e){}
   const safe=n=>n.replace(PC?/[\\/:*?"<>|]/g:/[^\p{L}\p{N}._ &()-]/gu,'_');
   let free=-1; try{ free=NA.freeSpace?+NA.freeSpace():-1; }catch(e){}
-  drvSel={files,have:f=>have[safe(f.name)]===f.id,free,name:j.name||c.name,pick:new Set()};
+  drvSel={files,q:'',have:f=>have[safe(f.name)]===f.id,free,name:j.name||c.name,pick:new Set()};
   $('toast').style.display='none'; drvRender(); $('modal').style.display='flex'; }
 let drvSel=null;
 const drvSz=x=>x>=1073741824?(x/1073741824).toFixed(2)+' GB':x>0?mb(x)+' MB':'?';
 function drvRender(){ const D=drvSel, files=D.files, MARGIN=100*1048576;
   const picked=files.filter((f,i)=>D.pick.has(i)), need=picked.reduce((t,f)=>t+(f.size>0?f.size:0),0), unknown=picked.filter(f=>!(f.size>0)).length;
   const short=D.free>=0&&picked.length&&need+MARGIN>D.free, nHave=files.filter(D.have).length;
-  modalCb=null;
+  modalCb=null; const flt=drvHit(D);
   $('modal').innerHTML=`<div class="box"><p><b>${esc(D.name)}</b>: ${files.length} tệp${nHave?`, đã có ${nHave}`:''}. Chạm để chọn tệp muốn tải.</p>
     <div style="display:flex;gap:8px;margin:4px 0"><button class="b" style="padding:6px 10px" onclick="drvPickAll(1)">Chọn tệp chưa có</button><button class="b" style="padding:6px 10px" onclick="drvPickAll(0)">Bỏ chọn</button></div>
-    <div style="max-height:38vh;overflow:auto;margin:6px 0 8px;font-size:14px">${files.map((f,i)=>`<label style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1d3a50;cursor:pointer">
+    ${files.length>15?`<input type="text" id="drvq" placeholder="Tìm theo cảng, nước, vùng" value="${esc(D.q)}" style="width:100%" oninput="drvFind(this)">`:''}
+    <div style="max-height:38vh;overflow:auto;margin:6px 0 8px;font-size:14px">${D.q&&!files.some((f,i)=>flt(i))?'<p class="note">Không có tệp nào khớp</p>':''}${files.map((f,i)=>!flt(i)?'':`<label style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1d3a50;cursor:pointer">
       <input type="checkbox" style="width:20px;height:20px" ${D.pick.has(i)?'checked':''} onchange="drvPick(${i},this.checked)">
       <span style="flex:1">${D.have(f)?'<b style="color:#7ee787">✓</b> ':''}${esc((f.dir?f.dir+' / ':'')+f.name)}</span><span style="white-space:nowrap;color:#9fc4dc">${drvSz(f.size)}</span></label>`).join('')}</div>
     <div style="font-size:15px;line-height:1.6">Đã chọn: <b>${picked.length} tệp – ${drvSz(need)}</b>${unknown?` <span class="note">(+${unknown} tệp chưa rõ dung lượng)</span>`:''}<br>
@@ -2425,7 +2432,9 @@ function drvRender(){ const D=drvSel, files=D.files, MARGIN=100*1048576;
       :`<p class="note">${nHave?'✓ = đã có trên máy (chọn lại sẽ tải lại). ':''}Tệp hải đồ thường nặng, nên dùng Wi‑Fi.</p>`}
     <div class="acts"><button class="b" onclick="closeModal()">Đóng</button>${picked.length&&!short?`<button class="b p" onclick="drvGo()">⬇ Tải ${picked.length} tệp</button>`:''}</div></div>`; }
 function drvPick(i,on){ if(on) drvSel.pick.add(i); else drvSel.pick.delete(i); const sc=document.querySelector('#modal .box div[style*="overflow"]'), st=sc?sc.scrollTop:0; drvRender(); const s2=document.querySelector('#modal .box div[style*="overflow"]'); if(s2) s2.scrollTop=st; }
-function drvPickAll(on){ drvSel.pick=new Set(on?drvSel.files.map((f,i)=>drvSel.have(f)?-1:i).filter(i=>i>=0):[]); drvRender(); }
+function drvPickAll(on){ const flt=drvHit(drvSel); drvSel.pick=new Set(on?[...drvSel.pick,...drvSel.files.map((f,i)=>drvSel.have(f)||!flt(i)?-1:i).filter(i=>i>=0)]:[]); drvRender(); }      // đang lọc thì chỉ chọn thêm các tệp đang thấy
+function drvHit(D){ const w=sPl(D.q||'').split(' ').filter(Boolean); if(!w.length) return ()=>true; const t=D.files.map(f=>sPl((f.dir||'')+' '+f.name)); return i=>w.every(x=>t[i].includes(x)); }
+function drvFind(e){ drvSel.q=e.value; const p=e.selectionStart; drvRender(); const n=$('drvq'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(x){} } }
 function drvGo(){ const D=drvSel, list=D.files.filter((f,i)=>D.pick.has(i)); closeModal();
   drvStart(list.map(f=>D.have(f)?{...f,force:1}:f), D.name); }
 function drvStart(list,name){ drvBusy=true; closePanel(); NA.driveDownload(JSON.stringify(list.map(f=>({id:f.id,name:f.name,size:f.size||-1,force:f.force?1:0})))); drvBox('Bắt đầu tải '+name+'…'); }
