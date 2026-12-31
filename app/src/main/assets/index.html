@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.44';
+const APP_VER='1.45';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -1002,13 +1002,37 @@ set.vec=Object.assign({safe:5,snd:true,txt:true,lit:true,more:false},set.vec||{}
 const vecOpt=()=>{ const s=Math.max(1,Math.min(50,+set.vec.safe||5)); return {safe:s,deep:Math.max(20,s*2),snd:!!set.vec.snd,txt:!!set.vec.txt,lit:!!set.vec.lit,more:!!set.vec.more}; };
 const vecOk=c=>c.format==='pbf'&&c.enc;
 let vecW=null, vecSeq=0; const vecJob=new Map(), vecUrl=(id,z,x,y)=>`${shard(x,y)}/m/${encodeURIComponent(id)}/${z}/${x}/${y}`;
-const vecFetch=(id,z,x,y)=>fetch(vecUrl(id,z,x,y)).then(r=>r.ok?r.arrayBuffer():null,()=>null);
+/* ---- Hải đồ vector mã hoá (kho của máy chủ) ----
+   Mỗi ô: "HDV" + 1, số chìa khoá, iv 12 byte, AES-256-GCM của ô gốc. Chìa khoá máy chủ cấp cho máy có bản quyền, cất trong máy sau khi bọc bằng khoá tính từ mã máy:
+   chép tệp hay cả thư mục dữ liệu sang máy khác thì không mở được. Có chìa rồi thì xem được cả khi không có mạng. */
+let vkMem=null, vkJob=null, vkFail=0, vkTold=0, vkWas=null;
+const vkPaid=()=>licSt.ok&&licSt.type==='paid', vkIs=b=>{ const u=new Uint8Array(b,0,Math.min(4,b.byteLength)); return u.length===4&&u[0]===72&&u[1]===68&&u[2]===86&&u[3]===1; };
+const vk64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), vkImp=(k,u)=>crypto.subtle.importKey('raw',k,'AES-GCM',false,u);
+async function vkBox(){ let raw=''; try{ raw=NA&&NA.deviceId?NA.deviceId():''; }catch(e){} if(!raw) raw=localStorage.getItem('hd_rid')||''; return vkImp(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('HDVN-VK|'+raw)),['encrypt','decrypt']); }
+function vkGet(v){ if(!vkPaid()){ vkMem=null; return Promise.resolve(null); } if(vkMem&&vkMem.v===v) return Promise.resolve(vkMem.key); return vkJob=vkJob||vkLoad(v).catch(()=>null).then(k=>{ vkJob=null; if(k){ for(const [q,t] of [...tiles]) if(t.vec&&!t.ok&&!t.loading) tiles.delete(q); redraw(); } return k; }); }      // vừa có chìa: vẽ lại ngay các ô đã báo lỗi
+async function vkLoad(v){ const s=store.load('vk');
+  if(s&&s.v===v) try{ const k=await crypto.subtle.decrypt({name:'AES-GCM',iv:vk64(s.iv)},await vkBox(),vk64(s.k)); vkMem={v,key:await vkImp(k,['decrypt'])}; return vkMem.key; }catch(e){}      // mã máy đổi: xin lại
+  if(Date.now()-vkFail<20000) return null;
+  let j=null; try{ j=await licPost('/vec/key',{id:licSt.id,code:cleanCode(lic.code)}); }catch(e){}
+  if(!j||!j.k||j.v!==v){ vkFail=Date.now(); return null; }
+  const k=vk64(j.k), iv=crypto.getRandomValues(new Uint8Array(12)), b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+  store.save('vk',{v,iv:b64(iv),k:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await vkBox(),k))}); vkMem={v,key:await vkImp(k,['decrypt'])}; vkFail=0; return vkMem.key; }
+async function vkOpen(b){ const u=new Uint8Array(b), k=await vkGet(u[4]); if(!k){ vkTell(); throw new Error('khoá'); }
+  let d=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(5,17)},k,u.subarray(17))); if(d[0]!==31||d[1]!==139) return d.buffer;
+  if(typeof DecompressionStream!=='undefined') return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  let i=10; const fl=d[3]; if(fl&4) i+=2+d[10]+(d[11]<<8); if(fl&8){ while(d[i++]); } if(fl&16){ while(d[i++]); } if(fl&2) i+=2; const n=d.length; return inflateRaw(d.subarray(i,n-8),(d[n-4]|d[n-3]<<8|d[n-2]<<16|d[n-1]<<24)>>>0).buffer; }
+function vkTell(){ if(!licSt.ready||Date.now()-vkTold<600000) return; vkTold=Date.now(); toast(vkPaid()?'Hải đồ vector cần có mạng một lần để nhận chìa khoá cho máy này':'Hải đồ vector này chỉ mở được trên máy đã mua bản quyền'); }
+/* bản quyền đổi: bỏ chìa đang giữ, vẽ lại các tệp vector */
+function vkCheck(){ const p=vkPaid(); if(p===vkWas) return; vkWas=p; vkMem=null; vkFail=0; vkTold=0; charts.filter(c=>c.lock).forEach(c=>vecPurge(c.id)); redraw(); vkReady(); }
+/* đang có mạng thì lấy chìa khoá sẵn, ra biển khỏi cần */
+function vkReady(){ if(vkPaid()&&charts.some(c=>c.lock)) vkGet(1); }
+const vecFetch=(id,z,x,y)=>fetch(vecUrl(id,z,x,y)).then(r=>r.ok?r.arrayBuffer():null,()=>null).then(b=>b&&vkIs(b)?vkOpen(b):b);
 function vecInit(){ if(vecW) return vecW; const mk=(w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
   try{ if(typeof OffscreenCanvas==='undefined'||!new OffscreenCanvas(1,1).getContext('2d')) throw 0;
-    const src=`${vecCore.toString()}\nvecCore.max=${PC?40:HW.mem>=6?26:16}; let q=0; const wait=new Map(); const core=vecCore((w,h)=>new OffscreenCanvas(w,h),(id,z,x,y)=>new Promise(r=>{ wait.set(++q,r); postMessage({need:q,id,z,x,y}); }));
-onmessage=async e=>{ const m=e.data; if(m.got){ const f=wait.get(m.got); wait.delete(m.got); f&&f(m.buf); return; } if(m.clear!==undefined){ core.clear(m.clear); return; } let r=null, err=null; try{ r=await core[m.f](m.j); }catch(x){ err=String(x&&x.message||x); } postMessage({n:m.n,r,err},r&&r.bmp?[r.bmp]:[]); };`;
+    const src=`${vecCore.toString()}\nvecCore.max=${PC?40:HW.mem>=6?26:16}; let q=0; const wait=new Map(); const core=vecCore((w,h)=>new OffscreenCanvas(w,h),(id,z,x,y)=>new Promise((r,no)=>{ wait.set(++q,(b,e)=>e?no(new Error(e)):r(b)); postMessage({need:q,id,z,x,y}); }));
+onmessage=async e=>{ const m=e.data; if(m.got){ const f=wait.get(m.got); wait.delete(m.got); f&&f(m.buf,m.err); return; } if(m.clear!==undefined){ core.clear(m.clear); return; } let r=null, err=null; try{ r=await core[m.f](m.j); }catch(x){ err=String(x&&x.message||x); } postMessage({n:m.n,r,err},r&&r.bmp?[r.bmp]:[]); };`;
     const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})), n=Math.max(1,Math.min(PC?4:3,Math.floor(HW.cores/2)));
-    vecW=Array.from({length:n},()=>{ const w=new Worker(url); w.onmessage=async e=>{ const m=e.data; if(m.need){ const b=await vecFetch(m.id,m.z,m.x,m.y); w.postMessage({got:m.need,buf:b},b?[b]:[]); return; } const f=vecJob.get(m.n); vecJob.delete(m.n); if(m.err) console.error('vec',m.err); f&&f(m.r); }; w.onerror=e=>console.error('vecW',e.message); return w; }); }
+    vecW=Array.from({length:n},()=>{ const w=new Worker(url); w.onmessage=async e=>{ const m=e.data; if(m.need){ let b=null, er=null; try{ b=await vecFetch(m.id,m.z,m.x,m.y); }catch(x){ er=String(x&&x.message||x); } w.postMessage({got:m.need,buf:b,err:er},b?[b]:[]); return; } const f=vecJob.get(m.n); vecJob.delete(m.n); if(m.err&&m.err!=='khoá') console.error('vec',m.err); f&&f(m.r); }; w.onerror=e=>console.error('vecW',e.message); return w; }); }
   catch(e){ const core=vecCore(mk,vecFetch); vecW=[{postMessage(m){ if(m.clear!==undefined) return core.clear(m.clear); setTimeout(()=>core[m.f](m.j).then(r=>r,()=>null).then(r=>{ const f=vecJob.get(m.n); vecJob.delete(m.n); f&&f(r); }),0); }}]; }
   return vecW; }
 /* ô cùng ô gốc mức 10 vào cùng một luồng, khỏi đọc lại nhiều lần */
@@ -2384,7 +2408,7 @@ window.onToast=toast;
 function showLayers(){ const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
   const sw=(l,sub,on,f)=>`<div class="cg-row"><div class="lbl">${l}${sub?`<small>${sub}</small>`:''}</div>${tgHtml(on,f)}</div>`;
   openPanel('Hải đồ',`<div class="mgl" style="margin-top:4px;display:flex;align-items:center;gap:8px"><span style="flex:1">Hải đồ trong máy${oc.length>1?' ('+oc.length+')':''}</span>${oc.length>4?`<button class="mini" onclick="chartsAll(true)">Bật hết</button><button class="mini" onclick="chartsAll(false)">Tắt hết</button>`:''}</div><div class="card-grp" id="chlist"${oc.length>6?' style="max-height:42vh;overflow:auto"':''}>`+
-  (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${vecOk(c)?'Hải đồ vector':c.format==='pbf'?'Dạng vector này chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
+  (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${vecOk(c)?(c.lock&&!vkPaid()?'Hải đồ vector, cần mua bản quyền':'Hải đồ vector'):c.format==='pbf'?'Dạng vector này chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
   <div class="grid"><button class="b p" onclick="pickFolder()">${ic('folder')}Chọn thư mục</button><button class="b" onclick="pickChart()">${ic('plus')}Chọn từng tệp</button></div>
   <p class="note" style="margin:0 2px">Chọn thư mục: app tự tìm và thêm mọi hải đồ, kể cả trong thư mục con.${PC?'':' Android không cho chọn thẳng thư mục Tải về hay bộ nhớ gốc, hãy để hải đồ trong một thư mục riêng.'}</p>
   <div class="mgl">Tải từ kho</div><div class="grid" id="drvcats" style="padding-top:0">${drvCatsHtml()}</div>
@@ -2401,7 +2425,7 @@ function chartMenu(id){ const l=orderedCharts().reverse(), i=l.findIndex(c=>c.id
 let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'},{key:'auphi',name:'Hải đồ Âu + Phi'}];
 let drvBusy=false;
 function drvCatsHtml(){ return drvCats.map(c=>`<button class="b" ${c.ready===false?'style="opacity:.5"':''} onclick="drvOpen(${jsa(c.key)})">${esc(c.name.replace(/^Hải đồ /,'').replace(/^./,x=>x.toUpperCase()))}</button>`).join(''); }
-async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{"vec":1}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
+async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{"vec":2}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
 async function drvOpen(key){ if(drvBusy) return toast('Đang tải hải đồ…');
   const c=drvCats.find(x=>x.key===key)||{name:''}; if(c.ready===false) return toast(c.name+': chưa có hải đồ. Liên hệ Mr Công 0586 568 569.');
   if(!NA||!NA.driveDownload) return toast('Chỉ dùng được trong app');
@@ -2437,13 +2461,13 @@ function drvHit(D){ const w=sPl(D.q||'').split(' ').filter(Boolean); if(!w.lengt
 function drvFind(e){ drvSel.q=e.value; const p=e.selectionStart; drvRender(); const n=$('drvq'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(x){} } }
 function drvGo(){ const D=drvSel, list=D.files.filter((f,i)=>D.pick.has(i)); closeModal();
   drvStart(list.map(f=>D.have(f)?{...f,force:1}:f), D.name); }
-function drvStart(list,name){ drvBusy=true; closePanel(); NA.driveDownload(JSON.stringify(list.map(f=>({id:f.id,name:f.name,size:f.size||-1,force:f.force?1:0})))); drvBox('Bắt đầu tải '+name+'…'); }
+function drvStart(list,name){ drvBusy=true; closePanel(); NA.driveDownload(JSON.stringify(list.map(f=>({id:f.id,name:f.name,size:f.size||-1,force:f.force?1:0,...(String(f.id).startsWith('v1/')?{url:LIC_URL+'/vec/get/'+f.name,hid:licSt.id}:{})})))); drvBox('Bắt đầu tải '+name+'…'); }
 function drvBox(html){ const b=$('dlbox'); if(!html){ b.style.display='none'; posBanner(); return; } b.innerHTML=`<div style="flex:1;min-width:0">${html}</div><button class="mini" onclick="confirmBox('Dừng tải hải đồ? Lần sau tải tiếp được từ chỗ dở.',drvCancel,'Dừng tải')">Dừng</button>`; const was=b.style.display; b.style.display='flex'; if(was!=='flex') posBanner(); }
 function drvCancel(){ if(NA&&NA.driveCancel) NA.driveCancel(); }
 const mb=x=>(x/1048576).toFixed(x<1048576*10?1:0);
 window.onDriveProgress=function(i,n,name,done,size){ drvBusy=true; const pct=size>0?Math.floor(done*100/size):null;
   drvBox(`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Đang tải${n>1?' '+i+'/'+n:''}${pct!=null?' · '+pct+'%':''} · ${mb(done)}${size>0?'/'+mb(size):''} MB</div><div style="height:4px;background:#24465c;border-radius:3px;margin-top:6px"><div style="height:4px;width:${pct||0}%;background:#4fc3f7;border-radius:3px"></div></div>`); };
-window.onDriveDone=function(ok,skip,fail,err){ drvBusy=false; drvBox(null);
+window.onDriveDone=function(ok,skip,fail,err){ drvBusy=false; drvBox(null); setTimeout(vkReady,1500);
   if(fail||err) toast((ok?'Đã tải '+ok+' tệp. ':'')+(err||'Có '+fail+' tệp lỗi')); else toast(ok?'Đã tải xong '+ok+' hải đồ'+(skip?' (bỏ qua '+skip+' tệp đã có)':''):'Đã có đủ hải đồ'); refreshCharts(); };
 function splitAsk(){ modalCb=null;
   $('modal').innerHTML=`<div class="box"><p><b>Chia nhỏ tệp hải đồ</b></p><p>Mỗi tệp nhỏ tối đa:</p>
@@ -3462,7 +3486,7 @@ async function licApply(code,src,ended){ const v=await licVerify(code,licSt.id);
   return true; }
 async function licEval(){ const v=lic.code?await licVerify(lic.code,licSt.id):null, now=licNow();
   licSt.type=v?v.type:null; licSt.exp=v?v.exp:0; licSt.ok=!!v&&v.exp>now; licSt.ready=true;
-  if(licSt.ok) $('lock').style.display='none'; else showLock(); }
+  if(licSt.ok) $('lock').style.display='none'; else showLock(); vkCheck(); }
 async function licPost(path,body){ const r=await fetch(LIC_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({error:'Máy chủ trả lời lỗi'})); if(j.now){ lic.seen=j.now; store.save('lic',lic); } return j; }   // j.now: giờ chuẩn từ máy chủ
 let licSyncT=0;

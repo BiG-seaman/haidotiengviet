@@ -16,6 +16,8 @@ HẢI ĐỒ
   Chạm vào phao, đèn, xác tàu để xem chi tiết; nhấn giữ trên mặt nước để xem độ sâu.
   Đá ngầm, xác tàu, chướng ngại chỉ hiện đủ khi phóng gần (thước tỷ lệ khoảng 2 nm trở xuống).
   Chỉnh mức nước nông, số độ sâu, tên phao ở Cài đặt > Hiển thị bản đồ.
+- Hải đồ vector trong kho chỉ mở được trên máy đã mua bản quyền. Tải xong, mở xem một lần khi còn mạng để máy nhận chìa khoá;
+  từ đó xem được khi không có mạng. Chép tệp sang máy khác thì máy đó cũng phải có bản quyền.
 - Nút Hải đồ > Chọn từng tệp: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
 - Các dạng đọc được:
   * MBTiles (.mbtiles) – SAS Planet, MOBAC, QGIS...

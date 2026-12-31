@@ -688,6 +688,7 @@ public class MainActivity extends Activity implements LocationListener {
                 c.close();
             }
             String fmt = "png";
+            boolean lock = false;
             Cursor c = db.rawQuery("SELECT substr(tile_data,1,16) FROM tiles LIMIT 1", null);      // chỉ cần vài byte đầu: ô vector có thể lớn hơn mức 2 MB Cursor đọc được
             if (c.moveToFirst()) {
                 byte[] d = c.getBlob(0);
@@ -696,6 +697,7 @@ public class MainActivity extends Activity implements LocationListener {
                     else if (d[0] == 'R' && d[1] == 'I') fmt = "webp";
                     else if ((d[0] & 0xff) == 0x89 && d[1] == 'P') fmt = "png";
                     else fmt = "pbf";
+                    lock = d.length > 4 && d[0] == 'H' && d[1] == 'D' && d[2] == 'V' && d[3] == 1;      // ô đã mã hoá, trang web mở bằng chìa khoá của máy
                 }
             }
             c.close();
@@ -710,6 +712,7 @@ public class MainActivity extends Activity implements LocationListener {
             o.put("minzoom", minz);
             o.put("maxzoom", maxz);
             o.put("format", fmt);
+            if (lock) o.put("lock", true);
             String js = meta.get("json");
             if ("pbf".equals(fmt) && js != null && js.contains("\"depth_area\"")) o.put("enc", true);      // hải đồ vector kiểu S-57: app vẽ được
             o.put("size", f.length());
@@ -1032,7 +1035,7 @@ public class MainActivity extends Activity implements LocationListener {
                 if (f.optInt("force", 0) == 0 && out.exists() && fid.equals(driveMeta().optString(name))) { skip++; continue; }
                 long need = f.optLong("size", -1);
                 if (need > 0) {
-                    File part = new File(out.getPath() + ".part");
+                    File part = drivePart(out, f.optString("url"));
                     long left = need - (part.exists() ? part.length() : 0), free = chartDir().getUsableSpace();
                     if (free < left + (50L << 20)) {
                         fail++;
@@ -1040,7 +1043,10 @@ public class MainActivity extends Activity implements LocationListener {
                         break;
                     }
                 }
-                String e = driveOne(fid, name, out, i + 1, n);
+                String url = f.optString("url"), hid = null;
+                if (url.startsWith("https://haido-license.")) hid = f.optString("hid");      // kho mã hoá của máy chủ, chỉ cho máy có bản quyền
+                else url = "https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t";
+                String e = driveOne(fid, url, hid, name, out, i + 1, n);
                 if (e == null) ok++; else { fail++; if (err.isEmpty()) err = name + ": " + e; }
             }
         } catch (Exception e) { err = e.getMessage(); }
@@ -1049,20 +1055,26 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     // tải một tệp; trả về null nếu xong, hoặc lý do lỗi. Có tải tiếp phần dở (mất sóng giữa chừng)
-    String driveOne(String fid, String name, File out, int idx, int total) {
-        File part = new File(out.getPath() + ".part");
+    /** Phần tải dở của kho mã hoá để riêng, không nối nhầm vào tệp cũ tải dở từ Drive. */
+    static File drivePart(File out, String url) { return new File(out.getPath() + (url.startsWith("https://haido-license.") ? ".v1.part" : ".part")); }
+
+    String driveOne(String fid, String url, String hid, String name, File out, int idx, int total) {
+        File part = drivePart(out, url);
         for (int attempt = 0; attempt < 4 && !dlCancel; attempt++) {
             HttpURLConnection c = null;
             try {
                 long have = part.exists() ? part.length() : 0;
-                c = (HttpURLConnection) new URL("https://drive.usercontent.google.com/download?id=" + fid + "&export=download&confirm=t").openConnection();
+                c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 c.setRequestProperty("User-Agent", UA);
+                if (hid != null) c.setRequestProperty("X-HD-Id", hid);
                 if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
                 int code = c.getResponseCode();
                 String ct = String.valueOf(c.getContentType());
                 if (ct.startsWith("text/html")) return "Google Drive không cho tải (tệp chưa chia sẻ công khai hoặc đã quá lượt tải trong ngày)";
+                if (hid != null && code == 403) return "máy chưa có bản quyền hoặc bản quyền đã hết hạn";
+                if (code == 416 && have > 0) { part.delete(); throw new Exception("tải lại từ đầu"); }
                 if (code != 200 && code != 206) throw new Exception("HTTP " + code);
                 if (code == 200) have = 0;
                 long len = c.getContentLengthLong(), size = len > 0 ? have + len : -1;

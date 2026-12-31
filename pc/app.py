@@ -253,9 +253,9 @@ class Charts:
             except Exception:
                 minz, maxz = db.execute("SELECT min(zoom_level), max(zoom_level) FROM tiles").fetchone()
             row = db.execute("SELECT tile_data FROM tiles LIMIT 1").fetchone()
-            fmt = "png"
+            fmt, d4 = "png", b""
             if row and row[0]:
-                d = bytes(row[0][:4])
+                d = d4 = bytes(row[0][:4])
                 fmt = "jpg" if d[:2] == b"\xff\xd8" else "webp" if d[:2] == b"RI" else "png" if d[:2] == b"\x89P" else "pbf"
             cid = self.new_id(path, cid)
             name = (meta.get("name") or "").strip()
@@ -265,6 +265,8 @@ class Charts:
                 name = "Hải đồ nền"
             info = {"id": cid, "name": name, "minzoom": int(minz), "maxzoom": int(maxz), "format": fmt,
                     "size": os.path.getsize(path), "path": path}
+            if d4 == b"HDV\x01":
+                info["lock"] = True              # ô đã mã hoá, trang web mở bằng chìa khoá của máy
             if fmt == "pbf" and '"depth_area"' in str(meta.get("json") or ""):
                 info["enc"] = True               # hải đồ vector kiểu S-57: app vẽ được
             try:
@@ -994,15 +996,21 @@ def drive_meta():
         return {}
 
 
-def drive_one(fid, name, out, idx, total):
-    part = out + ".part"
-    url = "https://drive.usercontent.google.com/download?id=" + urllib.parse.quote(fid) + "&export=download&confirm=t"
+def drive_part(out, url):
+    """Phần tải dở của kho mã hoá để riêng, không nối nhầm vào tệp cũ tải dở từ Drive."""
+    return out + (".v1.part" if str(url or "").startswith("https://haido-license.") else ".part")
+
+
+def drive_one(fid, name, out, idx, total, url="", hid=None):
+    part = drive_part(out, url)
+    if not str(url).startswith("https://haido-license."):      # không thì là kho mã hoá của máy chủ, chỉ cho máy có bản quyền
+        url, hid = "https://drive.usercontent.google.com/download?id=" + urllib.parse.quote(fid) + "&export=download&confirm=t", None
     for attempt in range(4):
         if DRIVE["cancel"]:
             return "Đã dừng"
         try:
             have = os.path.getsize(part) if os.path.exists(part) else 0
-            req = urllib.request.Request(url, headers={"User-Agent": UA, **({"Range": "bytes=%d-" % have} if have else {})})
+            req = urllib.request.Request(url, headers={"User-Agent": UA, **({"X-HD-Id": str(hid)} if hid else {}), **({"Range": "bytes=%d-" % have} if have else {})})
             with urllib.request.urlopen(req, timeout=30) as r:
                 if (r.headers.get("Content-Type") or "").startswith("text/html"):
                     return "Google Drive không cho tải (tệp chưa chia sẻ công khai hoặc đã quá lượt tải trong ngày)"
@@ -1038,6 +1046,11 @@ def drive_one(fid, name, out, idx, total):
             EV.send("onChartsChanged")
             return None
         except Exception as e:
+            code = getattr(e, "code", 0)
+            if hid and code == 403:
+                return "máy chưa có bản quyền hoặc bản quyền đã hết hạn"
+            if code == 416 and os.path.exists(part):
+                os.remove(part)               # phần tải dở dài hơn tệp trên kho: tải lại từ đầu
             if attempt == 3:
                 return "lỗi mạng (%s), bấm tải lại để tải tiếp" % e
             time.sleep(3 * (attempt + 1))
@@ -1062,14 +1075,14 @@ def drive_run(body):
                 continue
             need = int(f.get("size") or -1)
             if need > 0:
-                part = out + ".part"
+                part = drive_part(out, f.get("url"))
                 left = need - (os.path.getsize(part) if os.path.exists(part) else 0)
                 free = shutil.disk_usage(DRIVE_DIR).free
                 if free < left + (50 << 20):
                     fail += 1
                     err = "Không đủ bộ nhớ để tải %s: cần %d MB, ổ đĩa còn trống %d MB. Hãy dọn bớt ổ đĩa rồi tải lại." % (name, left >> 20, free >> 20)
                     break
-            e = drive_one(str(f.get("id")), name, out, i + 1, len(items))
+            e = drive_one(str(f.get("id")), name, out, i + 1, len(items), f.get("url") or "", f.get("hid"))
             if e is None:
                 ok += 1
             else:
