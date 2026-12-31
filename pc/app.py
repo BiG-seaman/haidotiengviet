@@ -9,6 +9,7 @@ Dùng chung giao diện (web/index.html) với app Android. Phần này thay cho
 - hộp thoại chọn/lưu tệp của Windows.
 Cửa sổ dùng Microsoft Edge WebView2 (qua pywebview). Nếu không có, mở bằng Edge/trình duyệt.
 """
+import gzip
 import base64, hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
 import pathlib, secrets, shutil, tempfile, urllib.error, urllib.parse, urllib.request, webbrowser
 
@@ -264,6 +265,8 @@ class Charts:
                 name = "Hải đồ nền"
             info = {"id": cid, "name": name, "minzoom": int(minz), "maxzoom": int(maxz), "format": fmt,
                     "size": os.path.getsize(path), "path": path}
+            if fmt == "pbf" and '"depth_area"' in str(meta.get("json") or ""):
+                info["enc"] = True               # hải đồ vector kiểu S-57: app vẽ được
             try:
                 b = [float(x) for x in str(meta.get("bounds", "")).split(",")]
                 if len(b) == 4:
@@ -803,6 +806,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 d = CHARTS.tile(ident, z, x, y) if kind == "m" else online_tile(ident, z, x, y)
                 if not d:
                     return self.send(404)
+                if d[:2] == b"\x1f\x8b":            # ô vector nén gzip
+                    return self.send(200, gzip.decompress(d), "application/x-protobuf", {"Cache-Control": "max-age=86400"})
                 ct = "image/jpeg" if d[:2] == b"\xff\xd8" else "image/webp" if d[:2] == b"RI" else "image/png"
                 return self.send(200, d, ct, {"Cache-Control": "max-age=86400"})
             if p == "/api/load":

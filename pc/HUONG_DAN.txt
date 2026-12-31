@@ -12,6 +12,10 @@ CÀI ĐẶT
 HẢI ĐỒ
 - Nút Hải đồ > Chọn thư mục: chương trình tự tìm và thêm mọi hải đồ trong thư mục đó, kể cả thư mục con.
   Sau này thêm tệp mới vào thư mục thì chọn lại, tệp đã có được bỏ qua.
+- Đọc được cả hải đồ vector (.mbtiles dạng pbf, đối tượng S-57): phóng sâu vẫn nét, chữ luôn thẳng đứng.
+  Chạm vào phao, đèn, xác tàu để xem chi tiết; nhấn giữ trên mặt nước để xem độ sâu.
+  Đá ngầm, xác tàu, chướng ngại chỉ hiện đủ khi phóng gần (thước tỷ lệ khoảng 2 nm trở xuống).
+  Chỉnh mức nước nông, số độ sâu, tên phao ở Cài đặt > Hiển thị bản đồ.
 - Nút Hải đồ > Chọn từng tệp: chọn một hoặc nhiều tệp (giữ phím Ctrl để chọn nhiều).
 - Các dạng đọc được:
   * MBTiles (.mbtiles) – SAS Planet, MOBAC, QGIS...

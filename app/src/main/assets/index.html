@@ -604,7 +604,7 @@ set.aiso = Object.assign({show:true,lostMin:3,delMin:10,rangeOn:false,rangeNm:20
 set.sens = Object.assign({hdgSrc:'auto',rotSrc:'nmea',phone:true,hdgOfs:0,checksum:true,posSent:'ALL',cogSent:'ALL',hdgSent:'ALL'}, set.sens||{});
 set.alm  = Object.assign({on:true,gpsFail:true,connLost:true,shallow:false,shallowM:3,xte:true,xteNm:0.2,cpa:true,cpaNm:2,tcpaMin:15,gpsAcc:false,gpsAccM:30,wpApp:true,wpAppNm:0.2,wpNext:true,wpArrNm:0.05,betterChart:false}, set.alm||{});
 if(!set.almV){ set.almV=2; if(store.load('settings')){ set.alm.gpsFail=true; set.alm.connLost=true; } }   // bản cũ để tắt sẵn báo mất GPS / mất kết nối: bật lại một lần (người dùng vẫn tắt được)
-const APP_VER='1.42';
+const APP_VER='1.43';
 let charts = [];           // tệp MBTiles đã nạp
 const saveSet = () => store.save('settings', set);
 const fmtFuel = hrs => (set.own.fuelLph>0&&isFinite(hrs)&&hrs>0)?' · ~'+Math.round(hrs*set.own.fuelLph)+' lít dầu':'';
@@ -797,10 +797,12 @@ function pumpTiles(){
     for(const [key,w] of list){ if(inflight>=P.maxc) return; const t=tiles.get(key); if(t&&(t.ok||t.loading)){ map.delete(key); continue; } startTile(key,w,map); } } }
 function startTile(key,w,map){ const t={img:null,ok:false,fail:0,loading:true}; tiles.set(key,t); map.delete(key); inflight++;
   const done=img=>{ t.loading=false; inflight--; if(img){ t.img=img; t.ok=true; if(w.vis) redraw(); } else t.fail=Date.now(); pumpTiles(); };
-  const url=w.L.url(w.z,w.x,w.y);
+  if(w.L.vec){ t.vec=true; vecTile(w.L,w.z,w.x,w.y).then(done,()=>done(null)); }
+  else { const url=w.L.url(w.z,w.x,w.y);
   if(useBmp) fetch(url).then(r=>{ if(!r.ok) throw 0; return r.blob(); }).then(b=>createImageBitmap(b)).then(done,()=>done(null));
-  else { const img=new Image(); img.decoding='async'; img.onload=()=>done(img); img.onerror=()=>done(null); img.src=url; }
-  if(tiles.size>P.maxt){ for(const [k,v] of tiles){ if(tiles.size<=P.maxt) break; if(v.loading) continue; if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } } }
+  else { const img=new Image(); img.decoding='async'; img.onload=()=>done(img); img.onerror=()=>done(null); img.src=url; } }
+  const lim=w.L.vec?Math.max(120,P.maxt*.3):P.maxt;       // ô vector 512 px nặng gấp 4 ô thường
+  if(tiles.size>lim){ for(const [k,v] of tiles){ if(tiles.size<=lim) break; if(v.loading) continue; if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } } }
 // tải trước khi bản đồ đứng yên: vòng ô quanh màn hình, các mức thu nhỏ (để zoom ra không trễ), mức phóng to kế tiếp ở giữa
 let lastView='', preT=0;
 function viewChanged(){ const v=S.cx.toFixed(6)+','+S.cy.toFixed(6)+','+S.zoom.toFixed(2); if(v===lastView) return; lastView=v; pref.clear(); clearTimeout(preT); preT=setTimeout(prefetch,200); }
@@ -808,6 +810,7 @@ function prefetch(){ if(!P.out&&!P.ring) return;
   const layers=activeLayers(); const z0=Math.round(S.zoom);
   layers.forEach((L,li)=>{ if(!L.id.startsWith('m_')) return;            // chỉ tải trước hải đồ MBTiles trong máy, không tải hàng loạt từ máy chủ bản đồ trực tuyến
     const plan=[[0,P.ring,1000]]; for(let d=1;d<=P.out;d++) plan.push([-d,1,2000+d*1000]); if(P.zin) plan.push([1,0,6000]);
+    if(L.vec){ plan.length=0; plan.push([0,P.ring?1:0,1000]); if(P.out) plan.push([-1,0,2000]); }       // ô vector phải vẽ bằng máy: chỉ chuẩn bị vòng ngoài và một mức thu nhỏ
     for(const [dz,margin,base] of plan){ const tz=pickZ(L,z0+dz); if(tz<0) continue;
       const n=1<<tz, sc=dz<0?256:Math.pow(2,S.zoom-tz)*256, x0=S.cx*n-W/2/sc, y0=S.cy*n-H/2/sc;   // mức thu nhỏ: phủ cả khung nhìn khi đã thu nhỏ tới mức đó
       let tx0=Math.floor(x0)-margin, tx1=Math.floor(x0+W/sc)+margin, ty0=Math.max(0,Math.floor(y0)-margin), ty1=Math.min(n-1,Math.floor(y0+H/sc)+margin);
@@ -823,7 +826,7 @@ function setPerf(m){ set.perf=m; saveSet(); P=perf(); lastView=''; redraw(); }
 
 /* Thứ tự lớp MBTiles: tệp ít chi tiết (zoom thấp) nằm dưới, tệp chi tiết nằm trên; người dùng có thể đổi */
 function orderedCharts(){ const ord=set.chartOrder||[];
-  const k=c=>{ const i=ord.indexOf(c.id); return i>=0?i:1000+c.maxzoom*30+c.minzoom; };
+  const k=c=>{ const i=ord.indexOf(c.id); return i>=0?i:1000+(vecOk(c)?14.5:c.maxzoom)*30+c.minzoom; };       // hải đồ vector vẽ được tới mức 17 dù tệp chỉ ghi tới mức 10
   return charts.slice().sort((a,b)=>k(a)-k(b)); }
 function moveChart(id,d){ const ids=orderedCharts().map(c=>c.id); const i=ids.indexOf(id), j=i+d; if(i<0||j<0||j>=ids.length) return;
   [ids[i],ids[j]]=[ids[j],ids[i]]; set.chartOrder=ids; saveSet(); redraw(); showLayers(); }
@@ -834,13 +837,14 @@ const shard=(x,y)=>PC?window.HD_SHARDS[(x+y)&3]:(NA?`https://m${(x+y)&3}.haido.l
 function activeLayers(){
   const a=[];
   if(set.osm) a.push({id:'osm',min:0,max:19,url:(z,x,y)=> NA ? `/t/osm/${z}/${x}/${y}` : `https://tile.openstreetmap.org/${z}/${x}/${y}.png`});
-  for(const c of orderedCharts()) if(set.charts[c.id]!==false && c.format!=='pbf')      // hải đồ MBTiles nằm dưới lớp phao tiêu
-    a.push({id:'m_'+c.id,min:c.minzoom,max:c.maxzoom,bounds:c.bounds,zooms:c.zooms,over:true,url:(z,x,y)=>`${shard(x,y)}/m/${encodeURIComponent(c.id)}/${z}/${x}/${y}`});
+  for(const c of orderedCharts()) if(set.charts[c.id]!==false && (c.format!=='pbf'||vecOk(c)))      // hải đồ MBTiles nằm dưới lớp phao tiêu
+    a.push(c.format==='pbf'?{id:'m_'+c.id,cid:c.id,vec:true,min:c.minzoom,mz:c.maxzoom,max:17,bounds:c.bounds,over:true}:{id:'m_'+c.id,min:c.minzoom,max:c.maxzoom,bounds:c.bounds,zooms:c.zooms,over:true,url:(z,x,y)=>`${shard(x,y)}/m/${encodeURIComponent(c.id)}/${z}/${x}/${y}`});
   if(set.sea) a.push({id:'sea',min:9,max:18,nofallback:true,url:(z,x,y)=> NA ? `/t/sea/${z}/${x}/${y}` : `https://tiles.openseamap.org/seamark/${z}/${x}/${y}.png`});
   return a;
 }
 // chọn mức ô sẽ dùng cho lớp ở mức zoom hiện tại (cho phép phóng to quá mức tệp 4 bậc, thu nhỏ 1 bậc)
 function pickZ(L,tz){
+  if(L.vec) return tz<L.min?(tz>=L.min-1?L.min:-1):Math.min(tz,L.max);
   if(L.zooms){ const zs=Object.keys(L.zooms).map(Number).sort((a,b)=>a-b); if(!zs.length) return -1;
     if(L.zooms[tz]) return tz;
     let lo=-1; for(const z of zs) if(z<=tz) lo=z; if(lo>=0&&tz-lo<=4) return lo;
@@ -866,6 +870,7 @@ function drawLayer(L,li){
     if(wx<bx0||wx>bx1||ty<by0||ty>by1) continue;
     const px=rot?(tx-x0)*sc:Math.round((tx-x0)*sc), py=rot?(ty-y0)*sc:Math.round((ty-y0)*sc);
     const pw=rot?(sc+0.7):(Math.round((tx+1-x0)*sc)-px), ph=rot?(sc+0.7):(Math.round((ty+1-y0)*sc)-py);
+    if(L.vec) vecNote(L,tz,wx,ty,tx);
     const img=getTile(L,tz,wx,ty,Math.hypot(tx+0.5-cxT,ty+0.5-cyT)+li*0.3);
     if(img){ ctx.drawImage(img,px,py,pw,ph); continue; }
     if(L.nofallback) continue;
@@ -879,6 +884,199 @@ function drawLayer(L,li){
         const hw=pw/2, hh=ph/2; ctx.drawImage(c,px+(k&1)*hw,py+(k>>1)*hh,hw,hh); } }
   }
 }
+
+/* ================= Hải đồ vector (MBTiles pbf, đối tượng S-57) =================
+   vecCore chạy trong luồng phụ: đọc ô pbf, tô vùng nước, đất, đường nét ra ảnh; trả riêng danh sách phao, đèn, số độ sâu, tên
+   để luồng chính vẽ chữ luôn thẳng đứng, kể cả khi bản đồ xoay theo mũi tàu.
+   Tệp chia hai phần: mức 6-10 có hải đồ tổng quan, ven bờ, luồng vào; mức 11-14 chỉ có hải đồ cảng. Từ mức 11 phải chồng cả hai. */
+function vecCore(mkCanvas,need){
+  const BASE=10, cache=new Map(), T=new TextDecoder();
+  const COL={LANDA:'#f1e2b3',LANDF:'#a08a5b',CSTLN:'#54503f',DEPCN:'#7f9fb4',DEPVS:'#7db9e2',DEPIT:'#a8c79a',CHBRN:'#e0c78c',CHGRD:'#7d8790',CHGRF:'#a9b2b9',CHBLK:'#2f3a42',CHMGD:'#b0329b',CHMGF:'#cf86c3',TRFCD:'#b0329b',TRFCF:'rgba(207,134,195,.3)',CHGRN:'#3f8f5a',CHRED:'#c62828'};
+  /* ---- đọc protobuf ---- */
+  function decode(buf){ const b=new Uint8Array(buf), dv=new DataView(buf); let i=0; const F=[];
+    const N=b.length, vi=()=>{ let r=0,s=1,c; do{ if(i>=N) throw new Error('pbf cụt'); c=b[i++]; r+=(c&127)*s; s*=128; }while(c>127); return r; };
+    const skip=w=>{ if(w===0) vi(); else if(w===2){ const n=vi(); i+=n; } else if(w===5) i+=4; else if(w===1) i+=8; else throw new Error('pbf'); };
+    while(i<b.length){ const k=vi(); if(k!==26){ skip(k&7); continue; } const end=vi()+i; if(end>N) throw new Error('pbf cụt'); const keys=[],vals=[],fs=[]; let ext=4096;
+      while(i<end){ const t=vi(), f=t>>3, w=t&7; if(f===3){ const n=vi(); keys.push(T.decode(b.subarray(i,i+n))); i+=n; }
+        else if(f===4){ const e=vi()+i; let v=null; while(i<e){ const q=vi(), g=q>>3; if(g===1){ const n=vi(); v=T.decode(b.subarray(i,i+n)); i+=n; } else if(g===2){ v=dv.getFloat32(i,true); i+=4; } else if(g===3){ v=dv.getFloat64(i,true); i+=8; } else if(g===6){ const n=vi(); v=n%2?-(n+1)/2:n/2; } else if(g===7) v=!!vi(); else v=vi(); }
+          vals.push(v==='nan'||v==='None'||v===''||v!==v?null:v); }
+        else if(f===5) ext=vi(); else if(f===2){ const n=vi(); fs.push(i,i+n); i+=n; } else skip(w); }
+      const ks=4096/ext;
+      for(let q=0;q<fs.length;q+=2){ i=fs[q]; const e=fs[q+1]; let ty=0,g0=0,g1=0; const p={};
+        while(i<e){ const t=vi(), f=t>>3; if(f===3) ty=vi(); else if(f===2){ const n=vi()+i; while(i<n){ const a=keys[vi()], v=vals[vi()]; if(v!=null) p[a]=v; } } else if(f===4){ const n=vi(); g0=i; g1=i+n; i=g1; } else skip(t&7); }
+        if(!ty||!p.object) continue; i=g0; const xy=[],parts=[]; let x=0,y=0,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+        while(i<g1){ const c=vi(), id=c&7; let n=c>>3; if(id===7) continue; if(id===1&&ty!==1) parts.push(xy.length); while(n-->0){ let d=vi(); x+=d%2?-(d+1)/2:d/2; d=vi(); y+=d%2?-(d+1)/2:d/2; const X=x*ks,Y=y*ks; xy.push(X,Y); if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y; } }
+        parts.push(xy.length); F.push({o:p.object,ty,p,b:+p.cell_type||3,c:p.cell_name||'',xy,parts,x0,y0,x1,y1}); }
+      i=end; }
+    return F; }
+  async function tile(id,z,x,y){ const k=id+'/'+z+'/'+x+'/'+y; let t=cache.get(k); if(t){ cache.delete(k); cache.set(k,t); return t; }
+    t=need(id,z,x,y).then(b=>b&&b.byteLength?decode(b):[]); cache.set(k,t); t.catch(()=>cache.delete(k)); let n=0; for(const q of cache.keys()){ if(cache.size-n<=vecCore.max) break; cache.delete(q); n++; } return t; }
+  /* ---- kiểu nét, lấy từ lệnh S-52 đi kèm từng đối tượng ---- */
+  const LC={CBLSUB06:['CHMGD',1.2,[7,3,2,3]],PIPSOL05:['CHMGD',1.2,[9,4]],PIPSOL06:['LANDF',1.2,[9,4]],RECTRC09:['CHBLK',1.2,[10,5]],RECTRC10:['CHBLK',1.2,[10,5]],RECTRC11:['CHBLK',1.4,[14,5]],RECTRC12:['CHBLK',1.4,[14,5]],NAVLNE:['CHBLK',1.2,[10,5]],FERYRT01:['CHMGD',1.2,[8,3,2,3]],FERYRT02:['CHMGD',1.2,[8,3,2,3]],RCRTCL11:['TRFCD',1.4,[12,5]],FSHFAC02:['CHGRD',1,[3,3]],RECDEF02:['TRFCD',1.4,[10,5]]};
+  const st=new Map(); function style(s){ let r=st.get(s); if(r) return r; r={}; for(const q of String(s||'').split('|')){ let m;
+      if(m=/^LS\((\w+),(\d+),(\w+)\)/.exec(q)) r.l=[m[3],Math.min(3,.5+m[2]*.55),m[1]==='DASH'?[6,4]:m[1]==='DOTT'?[2,3]:null]; else if(m=/^LC\((\w+)/.exec(q)) r.l=LC[m[1]]||r.l; else if(m=/^AC\((\w+)/.exec(q)) r.a=m[1]; }
+    st.set(s,r); return r; }
+  const SKIP=new Set(['M_COVR','M_SREL','M_NPUB','M_QUAL','M_NSYS','M_CSCL','M_ACCY','M_HOPA','M_SDAT','M_VDAT','MAGVAR','LOCMAG','ADMARE','TESARE','FSHZNE','EXEZNE','CONZNE','COSARE','CTSARE','TOPMAR','DAYMAR','VEGATN','TS_PAD','TS_FEB','TS_PRH','TS_TIS','TS_PNH','T_TIMS','T_HMON','WATTUR','WEDKLP','FOGSIG','SLOTOP','SLOGRD','SBDARE_A','CTRPNT','RETRFL','C_AGGR','C_ASSO']);
+  const G1=new Set(['DEPARE','DRGARE','LNDARE','UNSARE','FLODOC','PONTON','HULKES']);
+  const FILLO={DEPARE:0,DRGARE:1,UNSARE:0,LNDARE:2,LAKARE:3,CANALS:3,RIVERS:3,BUAARE:3,DOCARE:3,LOKBSN:3};
+  const bandMax=z=>z<=8?2:z<=10?3:z<=12?4:9;
+  const NAT={1:'M',2:'Cy',3:'Si',4:'S',5:'St',6:'G',7:'P',8:'Cb',9:'R',11:'La',14:'Co',17:'Sh',18:'Bo'};
+  const depCol=(d,O)=>d==null?'#8cc4e8':d<0?COL.DEPIT:d<Math.min(2,O.safe)?'#79b7e1':d<O.safe?'#9fcdeb':d<O.deep?'#c9e3f3':'#e6f2f8';
+  const inside=(f,X,Y)=>{ let r=false; const a=f.xy; for(let q=0;q<f.parts.length-1;q++) for(let s=f.parts[q],e=f.parts[q+1],i=s,j=e-2;i<e;j=i,i+=2) if((a[i+1]>Y)!==(a[j+1]>Y)&&X<(a[j]-a[i])*(Y-a[i+1])/(a[j+1]-a[i+1])+a[i]) r=!r; return r; };
+  const trace=(g,f)=>{ const a=f.xy; g.beginPath(); for(let q=0;q<f.parts.length-1;q++){ const s=f.parts[q],e=f.parts[q+1]; g.moveTo(a[s],a[s+1]); for(let i=s+2;i<e;i+=2) g.lineTo(a[i],a[i+1]); if(f.ty===3) g.closePath(); } };
+  /* các nguồn của một ô hiển thị: [danh sách đối tượng, tỷ lệ px trên đơn vị, gốc x, gốc y] */
+  async function sources(j){ const L=[], one=async z=>{ const d=j.z-z, n=1<<d; const F=await tile(j.id,z,j.x>>d,j.y>>d); if(F.length) L.push({F,k:n*256/4096,ox:(j.x-((j.x>>d)<<d))*256,oy:(j.y-((j.y>>d)<<d))*256}); };
+    await one(Math.min(j.z,BASE,j.mz)); if(j.z>BASE&&j.mz>BASE) await one(Math.min(j.z,j.mz)); return L; }
+  /* thứ tự vẽ: tờ chi tiết nằm trên; tờ quá chi tiết so với mức đang xem thì nằm dưới cùng, chỉ lấp chỗ không có tờ khác */
+  function pick(L,j,pad){ const bm=bandMax(j.z), A=[]; for(const s of L){ const a=(s.ox-pad)/s.k,b=(s.oy-pad)/s.k,c=(s.ox+256+pad)/s.k,d=(s.oy+256+pad)/s.k; for(const f of s.F) if(f.x1>=a&&f.x0<=c&&f.y1>=b&&f.y0<=d&&!SKIP.has(f.o)) A.push([f.b>bm?f.b*-1-10:f.b,f,s]); }
+    A.sort((p,q)=>p[0]-q[0]||(p[1].c<q[1].c?-1:p[1].c>q[1].c?1:0)); return A; }
+  async function render(j){ const L=await sources(j); if(!L.length) return null; const O=j.opt, R=j.px/256, lat=Math.atan(Math.sinh(Math.PI*(1-2*(j.y+.5)/(1<<j.z)))), den=559082264*Math.cos(lat)/Math.pow(2,j.z)*.6;
+    const A=pick(L,j,12), cv=mkCanvas(j.px,j.px), g=cv.getContext('2d'); const see=f=>!(f.p.SCAMIN<den); g.lineJoin='round';
+    const at=(c,s,r)=>c.setTransform(s.k*r,0,0,s.k*r,-s.ox*r,-s.oy*r);
+    // ảnh nhỏ ghi mỗi điểm thuộc tờ nào, để bỏ phao, số sâu của tờ bị che
+    const CN=128, cc=mkCanvas(CN,CN), h=cc.getContext('2d',{willReadFrequently:true}), cells=[]; const cid=c=>{ let i=cells.indexOf(c); if(i<0){ cells.push(c); i=cells.length-1; } return i+1; };
+    for(let i=0;i<A.length;){ let e=i; while(e<A.length&&A[e][0]===A[i][0]&&A[e][1].c===A[i][1].c) e++;       // từng tờ hải đồ: vùng trước, nét sau
+      const S=A.slice(i,e).filter(q=>q[1].ty===3).sort((p,q)=>(FILLO[p[1].o]??9)-(FILLO[q[1].o]??9)), n=cid(A[i][1].c); h.fillStyle=`rgb(${n&255},${(n*37)&255},${(n*91)&255})`;
+      for(const [,f,s] of S){ const y=style(f.p.symbol); let c=null; if(f.o==='DEPARE'||f.o==='DRGARE') c=depCol(f.p.DRVAL1,O); else if(f.o==='UNSARE') c='#d5dade'; else if(y.a) c=COL[y.a]; else if(f.o==='LNDARE') c=COL.LANDA;
+        if(f.o==='SEAARE'||(c&&!G1.has(f.o)&&!see(f))) c=null; if(!c) continue; at(g,s,R); trace(g,f); g.fillStyle=c; g.fill('evenodd'); if(G1.has(f.o)){ at(h,s,CN/256); trace(h,f); h.fill('evenodd'); } }
+      for(let q=i;q<e;q++){ const [,f,s]=A[q]; if(f.ty===1||f.o==='SEAARE'||f.o==='DEPARE'||!see(f)) continue; const y=style(f.p.symbol); let l=y.l; const sm=f.p.symbol;
+        if(f.o==='LNDARE') l=null; if(sm==='semicircle_line'){ const k=String(f.p.COLOUR||'')[0]; l=[null,2.4,null,{3:'#d32f2f',4:'#2e9d4d'}[k]||'#d9b400']; } else if(sm==='edge_line') l=['CHBLK',.8,[4,4]];
+        if(!l) continue; if(f.ty===3&&!O.more&&j.z<11&&(f.o==='RESARE'||f.o==='CTNARE')) continue; at(g,s,R); trace(g,f); g.setTransform(R,0,0,R,0,0); g.strokeStyle=l[3]||COL[l[0]]||'#7d8790'; g.lineWidth=l[1]; g.setLineDash(l[2]||[]); g.stroke(); }
+      g.setLineDash([]); i=e; }
+    /* ---- điểm ---- */
+    const im=h.getImageData(0,0,CN,CN).data, own=(x,y,c)=>{ const i=(Math.min(CN-1,y*CN/256|0)*CN+Math.min(CN-1,x*CN/256|0))*4; if(im[i+3]<255) return true; const n=im[i]; if(((n*37)&255)!==im[i+1]||((n*91)&255)!==im[i+2]) return true; return cells[n-1]===c; };
+    const P=[], snd=new Map(), lit=new Map(), seen=new Set(), thin=new Map();
+    // nhìn xa: đá ngầm, chướng ngại, phao dồn kín bờ thì không đọc được gì. Dưới mức 9 không vẽ, mức 9-11 mỗi ô lưới giữ cái nguy hiểm nhất
+    const thinPut=(x,y,r,f)=>{ if(j.z>=12) return false; if(j.z<9) return true; const p=f.p, q=(x/22|0)+'_'+(y/22|0)+(r.z===4?'d':'b'), w=r.z===4?(p.VALSOU!=null?+p.VALSOU:-1):0, o=thin.get(q); if(!o||w<o.w) thin.set(q,{w,x,y,...r,o:f.o,p:keep(p)}); return true; };
+    for(const [,f,s] of A){ const p=f.p, vis=see(f); if(!vis&&f.o!=='SEAARE') continue;
+      if(f.ty===1){ for(let i=0;i<f.xy.length;i+=2){ const x=f.xy[i]*s.k-s.ox, y=f.xy[i+1]*s.k-s.oy; if(x<0||y<0||x>=256||y>=256||!own(x,y,f.c)) continue;
+          if(f.o==='SOUNDG'){ if(!O.snd||p.depth==null) continue; const q=(x>>5)+'_'+(y>>5), o=snd.get(q); if(!o||p.depth<o.d) snd.set(q,{x,y,d:+p.depth}); continue; }      // mỗi ô lưới giữ số cạn nhất
+          if(f.o==='LIGHTS'){ if(j.z<9&&!(p.VALNMR>=(j.z<8?15:10))) continue; const q=Math.round(x*2)+'_'+Math.round(y*2), o=lit.get(q); if(o) o.n.push(p); else lit.set(q,{x,y,n:[p]}); continue; }
+          const r=sym(f.o,p,j.z,O); if(!r) continue;
+          if(r.z>=4&&thinPut(x,y,r,f)) continue;
+          const q=r.s+Math.round(x)+'_'+Math.round(y)+(r.t||''); if(seen.has(q)) continue; seen.add(q); P.push({x,y,...r,o:f.o,p:keep(p)}); } }
+      else { const r=asym(f,j.z,O,s); if(!r) continue; let X=(f.x0+f.x1)/2, Y=(f.y0+f.y1)/2; if(f.ty===3){ if(!inside(f,X,Y)) continue; } else { const m=(f.parts[0]+f.parts[1])>>2<<1; X=f.xy[m]; Y=f.xy[m+1]; } const x=X*s.k-s.ox, y=Y*s.k-s.oy; if(x<0||y<0||x>=256||y>=256||!own(x,y,f.c)||(r.z>=4&&thinPut(x,y,r,f))) continue; P.push({x,y,...r,o:f.o,p:keep(p)}); } }
+    for(const o of snd.values()) P.push({x:o.x,y:o.y,s:'n:'+num(o.d)+(o.d<O.safe?':b':''),z:1,o:'SOUNDG'});
+    for(const o of thin.values()) P.push(o);
+    const ltxt=t=>String(t||'').replace(/^\D*?(?=(Fl|F|Oc|Iso|Q|VQ|LFl|Al|Mo|UQ|IQ)\b)/,'').replace(/(\ds)(?=\d)/,'$1 ').replace(/(\dm)(?=\d)/,'$1 ');
+    if(O.lit) for(const o of lit.values()){ if(j.z<12&&j.z>=9){ const k=(o.x/18|0)+'_'+(o.y/18|0); if(seen.has('L'+k)) continue; seen.add('L'+k); } const c=[...new Set(o.n.map(p=>String(p.COLOUR||'1').split(',')[0].trim()))], q=o.n[0]; P.push({x:o.x,y:o.y,s:'lit:'+(c.length===1?c[0]:'m'),t:j.z>=12&&O.txt?ltxt(q.object_text_eng)+(o.n.length>1&&c.length>1?' (nhiều góc)':''):'',tp:2,tc:'#8a1c78',z:5,o:'LIGHTS',p:{...keep(q),n:o.n.length>1?o.n.map(p=>[p.COLOUR,p.SECTR1,p.SECTR2,p.object_text_eng]):null}}); }
+    return {bmp:cv.transferToImageBitmap?cv.transferToImageBitmap():cv,pts:P}; }
+  const num=d=>{ const a=Math.abs(d); return (d<0?'-':'')+(a>=31?Math.round(a):Math.floor(a*10+1e-6)/10); };       // làm tròn xuống: không bao giờ báo sâu hơn thực tế
+  const KP=['OBJNAM','NOBJNM','COLOUR','SIGGRP','SIGPER','HEIGHT','VALNMR','VALSOU','INFORM','VERCLR','COMCHA','ORIENT','object_text_eng','ELEVAT','cell_name','symbol','DRVAL1','NATSUR'];
+  const keep=p=>{ const o={}; for(const k of KP) if(p[k]!=null) o[k]=p[k]; return o; };
+  const cols=c=>String(c||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,4).join('');
+  function sym(o,p,z,O){ const nm=O.txt&&p.OBJNAM&&!/^\s*$/.test(p.OBJNAM)?String(p.OBJNAM):'', S=String(p.symbol||''), lb=(min,tp,tc)=>nm&&z>=min?{t:nm,tp,tc}:{};
+    if(/^(BOY|LITFLT|LITVES)/.test(o)){ const s=/BOYCAN/.test(S)?'can':/BOYCON/.test(S)?'con':/BOYSPH/.test(S)?'sph':/BOYSPR/.test(S)?'spr':/BOYMOR|BOYSUP/.test(S)||/^LIT/.test(o)?'sup':'pil', k={BOYCAR:'c',BOYISD:'i',BOYSAW:'s',BOYSPP:'x'}[o]||''; return {s:`boy:${s}:${cols(p.COLOUR)||'6'}:${k}`,z:6,...lb(13,3)}; }
+    if(/^BCN/.test(o)){ const s=/TOW|LTC/.test(S)?'tow':'stk', k={BCNCAR:'c',BCNISD:'i',BCNSAW:'s'}[o]||''; return {s:`bcn:${s}:${cols(p.COLOUR)||'2'}:${k}`,z:6,...lb(13,3)}; }
+    if(o==='WRECKS'||o==='OBSTRN'||o==='UWTROC'){ if(p.VALSOU!=null) return {s:'dng:'+num(p.VALSOU)+(p.VALSOU<O.safe?':b':''),z:4}; return {s:o==='WRECKS'?(/WRECKS01/.test(S)?'wrk1':/WRECKS04/.test(S)?'wrk4':'wrk'):o==='UWTROC'?(/03/.test(S)?'rk3':'rk4'):'obs',z:4}; }
+    if(o==='FOULGND') return {s:'foul',z:2};
+    if(o==='SBDARE'){ if(z<13||!O.snd||!p.NATSUR) return null; const t=String(p.NATSUR).split(',').map(x=>NAT[x.trim()]).filter(Boolean).join('.'); return t?{s:'',t,tp:9,tc:'#4a6b80',it:1}:null; }
+    if(o==='PILBOP') return {s:'pil',z:3,...lb(11,4,'#8a1c78')}; if(o==='ACHARE'||o==='ACHBRT') return {s:'anc',z:3,...lb(12,5,'#8a1c78')};
+    if(o==='OFSPLF') return {s:/WND|WIM/.test(S)?'wim':'plt',z:3,...lb(12,5)}; if(o==='LNDMRK') return z<11?null:{s:/WIM|WND/.test(S)?'wim':/MONU/.test(S)?'mon':'twr',z:2,...lb(13,6)};
+    if(o==='SEAARE'||o==='LNDRGN'||o==='BUAARE') return nm?{s:'',t:nm,tp:o==='BUAARE'?6:5,tc:o==='SEAARE'?'#1f5f8f':'#5a4a22',it:o==='SEAARE',c:1}:null;
+    if(o==='LNDARE') return {s:'isl',z:1}; if(o==='PILPNT'||o==='MORFAC') return z<14?null:{s:'dot',z:1};
+    if(o==='RDOCAL'||o==='RDOSTA'||o==='SISTAT'||o==='SISTAW') return o==='RDOCAL'||z>=13?{s:'rdo',z:2,...(O.txt&&z>=12&&(p.object_text_eng||nm)?{t:String(p.object_text_eng||nm),tp:7,tc:'#8a1c78'}:{})}:null;
+    if(o==='RTPBCN') return {s:'rac',z:3}; if(o==='HRBFAC'||o==='SMCFAC') return z<13?null:{s:'hrb',z:2,...lb(13,6)};
+    if(o==='CTNARE'||o==='RESARE') return z<12?null:{s:'cau',z:2}; if(o==='LNDELV') return z<13||p.ELEVAT==null?null:{s:'dot',z:1,t:O.txt?String(Math.round(p.ELEVAT)):'',tp:9,tc:'#6b5a30'};
+    if(o==='BERTHS'||o==='GATCON'||o==='DISMAR') return z<15||!(p.object_text_eng||nm)?null:{s:'dot',z:1,t:O.txt?(o==='BERTHS'?'Cầu ':'')+String(p.object_text_eng||nm):'',tp:8};
+    if(/^(BUISGL|BUIREL|SILTNK|CRANES|FORSTC|SILBUI|AIRARE)/.test(o)) return z<14?null:{s:'bld',z:1,...lb(14,8)}; if(o==='MARCUL'||o==='FSHFAC') return z<12?null:{s:'fsh',z:2};
+    return nm&&z>=14&&(p.display_mode!=='All'||O.more)?{s:'dot',z:1,t:nm,tp:8}:null; }
+  function asym(f,z,O,s){ const o=f.o, p=f.p, w=Math.max(f.x1-f.x0,f.y1-f.y0)*s.k, nm=O.txt&&p.OBJNAM?String(p.OBJNAM):'';
+    if(o==='TSSLPT'||o==='DWRTPT'||o==='RCTLPT'||o==='TWRTPT') return p.ORIENT!=null&&w>30?{s:'tss',a:+p.ORIENT,z:2}:null;
+    if(o==='SEAARE'||o==='LNDRGN'||o==='BUAARE') return nm&&w>nm.length*4&&w<1800?{s:'',t:nm,tp:o==='BUAARE'?6:5,tc:o==='SEAARE'?'#1f5f8f':'#5a4a22',it:o==='SEAARE',c:1}:null;
+    if((o==='ACHARE'||o==='ACHBRT')&&w>20) return {s:'anc',z:3,t:z>=12?nm:'',tp:5,tc:'#8a1c78'}; if(o==='PILBOP'&&w>16) return {s:'pil',z:3,t:nm,tp:4,tc:'#8a1c78'};
+    if((o==='WRECKS'||o==='OBSTRN')) return p.VALSOU!=null?{s:'dng:'+num(p.VALSOU)+(p.VALSOU<O.safe?':b':''),z:4}:{s:o==='WRECKS'?'wrk':'obs',z:4};
+    if((o==='CTNARE'||o==='RESARE'||o==='PRCARE'||o==='MIPARE')&&w>70&&z>=11) return {s:'cau',z:2,t:z>=13?nm:'',tp:8,tc:'#8a1c78'}; if(o==='BRIDGE'&&z>=12) return {s:'',t:O.txt&&p.VERCLR!=null?'Cầu, tĩnh không '+p.VERCLR+' m':nm,tp:3,tc:'#2f3a42',c:1};
+    if(o==='BERTHS'&&z>=15&&nm) return {s:'',t:'Cầu '+nm,tp:8,tc:'#2f3a42',c:1}; if((o==='FAIRWY'||o==='DRGARE')&&z>=13&&w>90) return {s:'',t:o==='DRGARE'&&p.DRVAL1!=null?(nm?nm+' ':'')+'nạo vét '+p.DRVAL1+' m':nm,tp:4,tc:'#2f3a42',c:1}; return null; }
+  /* hỏi tại một chỗ: vùng nước sâu bao nhiêu, đang nằm trong khu vực gì */
+  async function query(j){ const L=await sources(j), A=pick(L,j,0).reverse(), out={areas:[]}; let cell=null; for(const [,f,s] of A){ if(f.ty!==3||SKIP.has(f.o)) continue; const X=(j.u*256+s.ox)/s.k, Y=(j.v*256+s.oy)/s.k; if(X<f.x0||X>f.x1||Y<f.y0||Y>f.y1||!inside(f,X,Y)) continue;
+      if(G1.has(f.o)){ if(!cell){ cell=f.c; out.cell=f.c; } if(cell===f.c){ if(f.o==='LNDARE') out.land=true; else if(f.p.DRVAL1!=null&&(out.d1==null||f.o==='DRGARE')){ out.d1=f.p.DRVAL1; out.d2=f.o==='DRGARE'?null:f.p.DRVAL2; } } }
+      else if(!(cell&&f.c!==cell)&&/^(RESARE|CTNARE|ACHARE|ACHBRT|PRCARE|MIPARE|TSSLPT|TSEZNE|TSSRON|ISTZNE|FAIRWY|DWRTPT|CBLARE|PIPARE|DMPGRD|MARCUL|OSPARE|SPLARE|PILBOP|HRBARE|SEAARE)$/.test(f.o)) out.areas.push([f.o,f.p.OBJNAM||'',f.p.INFORM||'']); }
+    return out; }
+  return {render,query,clear(id){ for(const k of [...cache.keys()]) if(!id||k.startsWith(id+'/')) cache.delete(k); }}; }
+vecCore.max=24;
+
+/* ---- Cầu nối luồng chính với luồng phụ ---- */
+set.vec=Object.assign({safe:5,snd:true,txt:true,lit:true,more:false},set.vec||{});
+const vecOpt=()=>{ const s=Math.max(1,Math.min(50,+set.vec.safe||5)); return {safe:s,deep:Math.max(20,s*2),snd:!!set.vec.snd,txt:!!set.vec.txt,lit:!!set.vec.lit,more:!!set.vec.more}; };
+const vecOk=c=>c.format==='pbf'&&c.enc;
+let vecW=null, vecSeq=0; const vecJob=new Map(), vecUrl=(id,z,x,y)=>`${shard(x,y)}/m/${encodeURIComponent(id)}/${z}/${x}/${y}`;
+const vecFetch=(id,z,x,y)=>fetch(vecUrl(id,z,x,y)).then(r=>r.ok?r.arrayBuffer():null,()=>null);
+function vecInit(){ if(vecW) return vecW; const mk=(w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
+  try{ if(typeof OffscreenCanvas==='undefined'||!new OffscreenCanvas(1,1).getContext('2d')) throw 0;
+    const src=`${vecCore.toString()}\nvecCore.max=${PC?40:HW.mem>=6?26:16}; let q=0; const wait=new Map(); const core=vecCore((w,h)=>new OffscreenCanvas(w,h),(id,z,x,y)=>new Promise(r=>{ wait.set(++q,r); postMessage({need:q,id,z,x,y}); }));
+onmessage=async e=>{ const m=e.data; if(m.got){ const f=wait.get(m.got); wait.delete(m.got); f&&f(m.buf); return; } if(m.clear!==undefined){ core.clear(m.clear); return; } let r=null, err=null; try{ r=await core[m.f](m.j); }catch(x){ err=String(x&&x.message||x); } postMessage({n:m.n,r,err},r&&r.bmp?[r.bmp]:[]); };`;
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})), n=Math.max(1,Math.min(PC?4:3,Math.floor(HW.cores/2)));
+    vecW=Array.from({length:n},()=>{ const w=new Worker(url); w.onmessage=async e=>{ const m=e.data; if(m.need){ const b=await vecFetch(m.id,m.z,m.x,m.y); w.postMessage({got:m.need,buf:b},b?[b]:[]); return; } const f=vecJob.get(m.n); vecJob.delete(m.n); if(m.err) console.error('vec',m.err); f&&f(m.r); }; w.onerror=e=>console.error('vecW',e.message); return w; }); }
+  catch(e){ const core=vecCore(mk,vecFetch); vecW=[{postMessage(m){ if(m.clear!==undefined) return core.clear(m.clear); setTimeout(()=>core[m.f](m.j).then(r=>r,()=>null).then(r=>{ const f=vecJob.get(m.n); vecJob.delete(m.n); f&&f(r); }),0); }}]; }
+  return vecW; }
+/* ô cùng ô gốc mức 10 vào cùng một luồng, khỏi đọc lại nhiều lần */
+function vecCall(f,j){ const W0=vecInit(), d=Math.max(0,j.z-10), h=Math.abs((j.x>>d)*7+(j.y>>d)*13+j.id.length)%W0.length; return new Promise(r=>{ const k=++vecSeq, t=setTimeout(()=>{ if(vecJob.delete(k)) r(null); },30000); vecJob.set(k,v=>{ clearTimeout(t); r(v); }); W0[h].postMessage({n:vecSeq,f,j}); }); }
+function vecTile(L,z,x,y){ return vecCall('render',{id:L.cid,z,x,y,mz:L.mz,px:DPR>=1.4?512:256,opt:vecOpt()}).then(r=>{ if(!r) return null; const b=r.bmp; b.pts=r.pts; return b; }); }
+function vecPurge(id){ for(const [k,t] of [...tiles]) if(t.vec&&(!id||k.startsWith('m_'+id+'/'))){ if(t.img&&t.img.close) t.img.close(); tiles.delete(k); } vecLbl.sig=''; if(vecW&&id) vecW.forEach(w=>w.postMessage({clear:id})); }
+function setVec(k,v){ set.vec[k]=v; saveSet(); vecPurge(); redraw(); }
+
+/* ---- Vẽ phao, đèn, số độ sâu, tên ---- */
+const VC={1:'#fff',2:'#1c1c1c',3:'#d6281e',4:'#1f9d49',5:'#2466c4',6:'#ffd21f',7:'#9aa3a8',8:'#8a5a2b',9:'#ffab00',10:'#8e44ad',11:'#ff7a1a',12:'#c2185b',13:'#f48fb1'};
+const vSpr=new Map();
+function vSprite(k){ const kk=k+'@'+DPR; let s=vSpr.get(kk); if(s) return s; if(vSpr.size>1500) vSpr.clear(); const p=k.split(':'), S0=p[0]==='n'||p[0]==='dng'?40:p[0]==='boy'||p[0]==='bcn'?64:44, c=document.createElement('canvas'); c.width=c.height=Math.ceil(S0*DPR); const g=c.getContext('2d'); g.scale(DPR,DPR); g.translate(S0/2,S0/2); g.lineJoin='round'; vecSym(g,p); s={c,w:S0}; vSpr.set(kk,s); return s; }
+function vNum(g,t,b,x){ const neg=t[0]==='-', [a,d]=t.replace('-','').split('.'); g.font=(b?'700 ':'500 ')+'12px system-ui,sans-serif'; const w=g.measureText(a).width; g.font=(b?'700 ':'500 ')+'9px system-ui,sans-serif'; const w2=d?g.measureText(d).width+.5:0, x0=(x||0)-(w+w2)/2; g.lineWidth=2.4; g.strokeStyle='rgba(255,255,255,.75)'; g.fillStyle=b?'#0b1a24':'#51697a';
+  for(const f of ['strokeText','fillText']){ g.font=(b?'700 ':'500 ')+'12px system-ui,sans-serif'; g[f](a,x0,4); if(d){ g.font=(b?'700 ':'500 ')+'9px system-ui,sans-serif'; g[f](d,x0+w+.5,7); } } if(neg){ g.fillRect(x0,6,w,1.2); } }
+function vecSym(g,p){ const K='#1c1c1c', M='#b0329b', cone=(y,up,c)=>{ g.beginPath(); g.moveTo(-3.6,y+(up?3:-3)); g.lineTo(3.6,y+(up?3:-3)); g.lineTo(0,y+(up?-3.4:3.4)); g.closePath(); g.fillStyle=c||K; g.fill(); }, ball=(y,c)=>{ g.beginPath(); g.arc(0,y,2.7,0,7); g.fillStyle=c; g.fill(); g.lineWidth=.7; g.strokeStyle=K; g.stroke(); };
+  /* dấu đỉnh phao phương vị suy từ thứ tự màu đen, vàng theo IALA: chắc chắn hơn mã ký hiệu */
+  const top=(k,c,y)=>{ if(k==='c'){ const q=c.replace(/[^26]/g,''); if(q==='26'){ cone(y-7,1); cone(y,1); } else if(q==='62'){ cone(y-7,0); cone(y,0); } else if(q==='262'){ cone(y-7,1); cone(y,0); } else if(q==='626'){ cone(y-7,0); cone(y,1); } } else if(k==='i'){ ball(y-6,K); ball(y,K); } else if(k==='s') ball(y,'#d6281e'); else if(k==='x'&&c[0]==='6'){ g.strokeStyle='#c79a00'; g.lineWidth=2; g.beginPath(); g.moveTo(-3,y-3); g.lineTo(3,y+3); g.moveTo(3,y-3); g.lineTo(-3,y+3); g.stroke(); } };
+  const body=(path,c,y0,y1,vert)=>{ g.save(); path(); g.lineWidth=3.2; g.strokeStyle='rgba(255,255,255,.85)'; g.stroke(); g.clip(); const n=c.length; for(let i=0;i<n;i++){ g.fillStyle=VC[c[i]]||'#9aa3a8'; if(vert) g.fillRect(-9+18*i/4,y0-1,18/4+.5,y1-y0+2); else g.fillRect(-10,y0+(y1-y0)*i/n-.5,20,(y1-y0)/n+1); } g.restore(); path(); g.lineWidth=1; g.strokeStyle=K; g.stroke(); };
+  const P=(...a)=>()=>{ g.beginPath(); a.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])); g.closePath(); };
+  if(p[0]==='n'){ vNum(g,p[1],p[2]); return; }
+  if(p[0]==='dng'){ g.beginPath(); g.arc(0,0,10.5,0,7); g.fillStyle=p[2]?'rgba(121,183,225,.9)':'rgba(230,242,248,.85)'; g.fill(); g.setLineDash([1.6,2.2]); g.lineWidth=1.3; g.strokeStyle=K; g.stroke(); g.setLineDash([]); vNum(g,p[1],p[2]); return; }
+  if(p[0]==='boy'||p[0]==='bcn'){ let c=p[2], vert=false; if(p[3]==='s'){ vert=true; c=(c+c).slice(0,4); if(c.length<4) c='3131'; } const s=p[1]; let ty=-10;
+    if(p[0]==='bcn'){ if(s==='tow') body(P([-3,-11],[3,-11],[4.6,2],[-4.6,2]),c,-11,2,vert), ty=-15; else body(P([-1.6,-12],[1.6,-12],[1.6,2],[-1.6,2]),c,-12,2,vert), ty=-16; g.fillStyle=K; g.fillRect(-5.5,1.6,11,1.4); }
+    else { if(s==='can') body(P([-4.6,-8],[4.6,-8],[4.6,0],[-4.6,0]),c,-8,0,vert), ty=-12; else if(s==='con') body(P([0,-10],[5.4,0],[-5.4,0]),c,-10,0,vert), ty=-14; else if(s==='sph') body(()=>{ g.beginPath(); g.arc(0,-3.4,5,0,7); },c,-8.4,1.6,vert), ty=-12; else if(s==='spr') body(P([-1.7,-12],[1.7,-12],[1.7,0],[-1.7,0]),c,-12,0,vert), ty=-16; else if(s==='sup') body(P([-7,-3],[-2,-3],[-2,-9],[2,-9],[2,-3],[7,-3],[5,1],[-5,1]),c,-9,1,vert), ty=-13; else body(P([-1.8,-13],[1.8,-13],[3,-4],[5.4,-3],[5.4,0],[-5.4,0],[-5.4,-3],[-3,-4]),c,-13,0,vert), ty=-17;
+      g.beginPath(); g.arc(0,.6,1.7,0,7); g.fillStyle='#fff'; g.fill(); g.lineWidth=.9; g.strokeStyle=K; g.stroke(); }
+    top(p[3],c,ty); return; }
+  if(p[0]==='lit'){ const c={3:'#e02a20',4:'#1fae4e',1:'#e8c400',6:'#e8c400',9:'#e8c400',11:'#ff7a1a',5:'#2466c4'}[p[1]]||'#b0329b'; g.rotate(135*Math.PI/180); g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(-5.5,-13,0,-17); g.quadraticCurveTo(5.5,-13,0,0); g.fillStyle=c; g.globalAlpha=.88; g.fill(); g.globalAlpha=1; g.lineWidth=.8; g.strokeStyle='#5a1550'; g.stroke(); return; }
+  const L=(w,c,...s)=>{ g.lineWidth=w; g.strokeStyle=c; for(const q of s){ g.beginPath(); g.moveTo(q[0],q[1]); for(let i=2;i<q.length;i+=2) g.lineTo(q[i],q[i+1]); g.stroke(); } }, dots=(rx,ry)=>{ g.beginPath(); g.ellipse(0,0,rx,ry,0,0,7); g.fillStyle='rgba(121,183,225,.8)'; g.fill(); g.setLineDash([1.6,2.2]); g.lineWidth=1.3; g.strokeStyle=K; g.stroke(); g.setLineDash([]); };
+  switch(p[0]){ case 'wrk': dots(11,6.5); case 'wrk4': L(1.4,K,[-7,0,7,0],[0,-4,0,4],[-4,-2.6,-4,2.6],[4,-2.6,4,2.6]); break; case 'wrk1': L(1.4,K,[-8,2,8,2],[-6,2,-3,-3,5,2],[0,2,3,-6]); break;
+    case 'rk4': dots(7,7); L(1.5,K,[-4,0,4,0],[0,-4,0,4]); break; case 'rk3': dots(7,7); L(1.4,K,[-4,0,4,0],[-2,-3.5,2,3.5],[2,-3.5,-2,3.5]); break; case 'obs': dots(6.5,6.5); break; case 'foul': L(1,K,[-3,-4,-3,4],[2,-4,2,4],[-5,-2,5,-2],[-5,2,5,2]); break;
+    case 'pil': g.beginPath(); g.arc(0,0,8,0,7); g.fillStyle='rgba(255,255,255,.7)'; g.fill(); g.lineWidth=1.4; g.strokeStyle=M; g.stroke(); g.beginPath(); g.moveTo(0,-5); g.lineTo(3.4,0); g.lineTo(0,5); g.lineTo(-3.4,0); g.closePath(); g.fillStyle=M; g.fill(); break;
+    case 'anc': g.lineCap='round'; for(const [w,c] of [[4,'rgba(255,255,255,.8)'],[1.7,M]]){ L(w,c,[0,-5,0,7],[-4,-3,4,-3]); g.beginPath(); g.arc(0,-6.6,1.7,0,7); g.stroke(); g.beginPath(); g.arc(0,1,6.2,.5,Math.PI-.5); g.stroke(); } break;
+    case 'plt': g.fillStyle='#fff'; g.fillRect(-4,-4,8,8); g.lineWidth=1.4; g.strokeStyle=K; g.strokeRect(-4,-4,8,8); g.fillStyle=K; g.fillRect(-1,-1,2,2); break; case 'wim': L(1.3,K,[0,8,0,-3],[0,-3,0,-10],[0,-3,-6,1],[0,-3,6,1]); break; case 'twr': L(1.3,'#6b4a1c',[-3,4,0,-8,3,4],[-4,4,4,4]); break; case 'mon': L(1.5,'#6b4a1c',[0,4,0,-7],[-3,4,3,4],[-2,-4,2,-4]); break;
+    case 'isl': g.beginPath(); g.arc(0,0,2.4,0,7); g.fillStyle='#f1e2b3'; g.fill(); g.lineWidth=1; g.strokeStyle='#54503f'; g.stroke(); break; case 'dot': g.beginPath(); g.arc(0,0,1.7,0,7); g.fillStyle='#4a4436'; g.fill(); break; case 'bld': g.fillStyle='#a08a5b'; g.fillRect(-2.6,-2.6,5.2,5.2); break;
+    case 'rdo': g.beginPath(); g.arc(0,0,4.6,0,7); g.lineWidth=1.4; g.strokeStyle=M; g.stroke(); L(1.4,M,[0,-9,0,-4.6],[-2.4,-6.6,0,-9.2,2.4,-6.6]); break; case 'rac': g.beginPath(); g.arc(0,0,11,0,7); g.lineWidth=1.3; g.setLineDash([3,2.4]); g.strokeStyle=M; g.stroke(); g.setLineDash([]); break;
+    case 'hrb': g.beginPath(); g.arc(0,0,5.5,0,7); g.fillStyle='#fff'; g.fill(); g.lineWidth=1.3; g.strokeStyle=M; g.stroke(); L(1.2,M,[0,-3,0,3],[-2.4,0,2.4,0]); break; case 'cau': g.beginPath(); g.moveTo(0,-7); g.lineTo(6.6,5); g.lineTo(-6.6,5); g.closePath(); g.fillStyle='rgba(255,255,255,.6)'; g.fill(); g.lineWidth=1.3; g.strokeStyle=M; g.stroke(); g.fillStyle=M; g.fillRect(-.7,-3,1.5,4.4); g.fillRect(-.7,2.4,1.5,1.5); break;
+    case 'fsh': L(1.2,'#7d8790',[-6,0,-2,-3,4,2],[-6,0,-2,3,4,-2]); break; case 'tss': L(6,'rgba(255,255,255,.35)',[0,12,0,-12]); L(3,'rgba(176,50,155,.6)',[0,13,0,-10],[-5,-5,0,-13,5,-5]); break; } }
+const vecLbl={sig:'',l:[]}; let vecVis=[];
+/* Danh sách ô vector đang nhìn thấy, gom lúc vẽ nền */
+function vecNote(L,tz,wx,ty,tx){ vecVis.push({L,tz,wx,ty,tx}); }
+function drawVecPts(){ if(!vecVis.length){ vecHit=[]; return; } const items=[]; let sig='';
+  for(const v of vecVis){ let t=tiles.get(v.L.id+'/'+v.tz+'/'+v.wx+'/'+v.ty), d=0; while(!(t&&t.ok)&&d<3&&v.tz-d>6){ d++; t=tiles.get(v.L.id+'/'+(v.tz-d)+'/'+(v.wx>>d)+'/'+(v.ty>>d)); } if(!t||!t.ok||!t.img.pts) continue; sig+=v.L.id+v.tz+'/'+v.tx+'/'+v.ty+'-'+d+';';
+    items.push([v,t.img.pts,d]); }
+  if(sig!==vecLbl.sig){ const all=[]; for(const [v,pts,d] of items){ const f=1<<d, n=1<<v.tz, ox=v.wx-((v.wx>>d)<<d), oy=v.ty-((v.ty>>d)<<d); for(const p of pts){ const x=p.x*f-ox*256, y=p.y*f-oy*256; if(x<0||y<0||x>=256||y>=256) continue; all.push({p,wx:(v.tx+x/256)/n,wy:(v.ty+y/256)/n,X:v.tx*256+x,Y:v.ty*256+y,lb:false}); } }
+    // chữ: ưu tiên đèn, phao, hoa tiêu; chữ nào đè lên chữ đã đặt thì bỏ. Cùng một tên chỉ hiện một lần trong 260 px
+    const grid=new Map(), names=new Map(), lab=[], key=(a,b)=>a+'_'+b; ctx.font='600 11.5px system-ui,sans-serif'; const put=(x0,y0,x1,y1,test)=>{ for(let a=x0>>6;a<=x1>>6;a++) for(let b=y0>>6;b<=y1>>6;b++){ const l=grid.get(key(a,b)); if(test){ if(l) for(const r of l) if(x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]) return false; } else { if(l) l.push([x0,y0,x1,y1]); else grid.set(key(a,b),[[x0,y0,x1,y1]]); } } return true; };
+    for(const q of all) if(q.p.z>=3) put(q.X-6|0,q.Y-10|0,q.X+6|0,q.Y+4|0);
+    for(const q of all.filter(q=>q.p.t).sort((a,b)=>a.p.tp-b.p.tp)){ const w=ctx.measureText(q.p.t).width*1.25, x0=(q.p.c?q.X-w/2:q.X+10)|0, y0=(q.p.o==='LIGHTS'?q.Y+3:q.Y-8)|0, N=names.get(q.p.t); if(N&&N.some(r=>Math.hypot(r[0]-q.X,r[1]-q.Y)<260)) continue; if(!put(x0,y0,x0+w|0,y0+15,true)) continue; put(x0,y0,x0+w|0,y0+15); lab.push([x0-7,y0-3,x0+w/1.25+7,y0+19]); q.lb=true; if(N) N.push([q.X,q.Y]); else names.set(q.p.t,[[q.X,q.Y]]); }
+    // số độ sâu nằm dưới chữ thì ẩn, trừ số cạn hơn mức nước nông
+    const all2=all.filter(q=>q.p.o!=='SOUNDG'||q.p.s.endsWith(':b')||!lab.some(r=>q.X>r[0]&&q.X<r[2]&&q.Y>r[1]&&q.Y<r[3]));
+    all2.sort((a,b)=>(a.p.z||0)-(b.p.z||0)); vecLbl.l=all2; vecLbl.sig=sig; }
+  const k=scale(), a=-mapRotDeg*D2R, c=Math.cos(a), s=Math.sin(a), hit=[];
+  for(const q of vecLbl.l){ const ux=(q.wx-S.cx)*k, uy=(q.wy-S.cy)*k, x=W/2+ux*c-uy*s, y=H/2+ux*s+uy*c; if(x<-40||y<-30||x>W+40||y>H+30) continue; const p=q.p;
+    if(p.s){ const sp=vSprite(p.s); if(p.a!=null){ ctx.save(); ctx.translate(x,y); ctx.rotate((p.a-mapRotDeg)*D2R); ctx.drawImage(sp.c,-sp.w/2,-sp.w/2,sp.w,sp.w); ctx.restore(); } else ctx.drawImage(sp.c,x-sp.w/2,y-sp.w/2,sp.w,sp.w); if(p.o!=='SOUNDG'&&p.p) hit.push([x,y,p]); }
+    if(q.lb){ ctx.font=(p.it?'italic ':'')+'600 11.5px system-ui,sans-serif'; ctx.lineJoin='round'; ctx.lineWidth=2.6; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.fillStyle=p.tc||'#1c2b36'; const w=p.c?ctx.measureText(p.t).width/2:-10, ty=y+(p.o==='LIGHTS'?14:3); ctx.strokeText(p.t,x-w,ty); ctx.fillText(p.t,x-w,ty); } }
+  vecHit=hit; }
+let vecHit=[];
+const VN_OBJ={BOYLAT:'Phao luồng',BOYCAR:'Phao phương vị',BOYISD:'Phao chướng ngại cô lập',BOYSAW:'Phao đầu luồng',BOYSPP:'Phao chuyên dùng',BOYINB:'Phao lắp đặt',BCNLAT:'Tiêu luồng',BCNCAR:'Tiêu phương vị',BCNISD:'Tiêu chướng ngại cô lập',BCNSAW:'Tiêu vùng nước an toàn',BCNSPP:'Tiêu chuyên dùng',LITFLT:'Phao đèn',LITVES:'Tàu đèn',LIGHTS:'Đèn biển',WRECKS:'Xác tàu đắm',OBSTRN:'Chướng ngại vật',UWTROC:'Đá ngầm',FOULGND:'Đáy có vật vướng',PILBOP:'Nơi đón trả hoa tiêu',ACHARE:'Khu neo đậu',ACHBRT:'Vị trí neo',OFSPLF:'Giàn ngoài khơi',LNDMRK:'Vật tiêu',RDOCAL:'Điểm gọi vô tuyến',RDOSTA:'Đài vô tuyến',RTPBCN:'Tiêu ra đa (Racon)',SISTAT:'Trạm tín hiệu',SISTAW:'Trạm tín hiệu',HRBFAC:'Cơ sở cảng',SMCFAC:'Bến tàu nhỏ',CTNARE:'Khu vực cần chú ý',RESARE:'Khu vực hạn chế',PRCARE:'Khu vực thận trọng',MIPARE:'Khu quân sự, tập bắn',TSSLPT:'Làn phân luồng',TSEZNE:'Vùng phân cách luồng',TSSRON:'Vòng xoay phân luồng',ISTZNE:'Vùng giao thông ven bờ',FAIRWY:'Luồng hàng hải',DWRTPT:'Luồng nước sâu',CBLARE:'Khu có cáp ngầm',PIPARE:'Khu có ống ngầm',DMPGRD:'Khu đổ vật liệu',MARCUL:'Nuôi trồng thuỷ sản',OSPARE:'Khu khai thác ngoài khơi',SPLARE:'Khu thuỷ phi cơ',HRBARE:'Vùng nước cảng',SEAARE:'Vùng biển',BERTHS:'Cầu bến',LNDELV:'Độ cao',MORFAC:'Trụ buộc tàu',FSHFAC:'Đăng, đáy cá',LNDARE:'Đảo, đá nổi',BRIDGE:'Cầu',DRGARE:'Khu nạo vét',PILPNT:'Cọc',DISMAR:'Cột mốc cự ly'};
+const VN_COL={1:'trắng',2:'đen',3:'đỏ',4:'xanh lá',5:'xanh dương',6:'vàng',7:'xám',8:'nâu',9:'hổ phách',10:'tím',11:'cam',12:'đỏ tươi',13:'hồng'};
+function vecTap(x,y){ let b=null,bd=20; for(const h of vecHit){ const d=Math.hypot(h[0]-x,h[1]-y+(h[2].z>=6?5:0))-(h[2].z||0)*.8; if(d<bd){ bd=d; b=h; } } if(!b) return false;
+  const near=vecHit.filter(h=>Math.hypot(h[0]-b[0],h[1]-b[1])<5), nm=near.map(h=>h[2].p.OBJNAM).find(Boolean), L=[]; const row=(k,v)=>{ if(v!=null&&v!=='') L.push(k+': '+esc(String(v))); };
+  for(const h of near.sort((p,q)=>(q[2].z||0)-(p[2].z||0)).slice(0,4)){ const o=h[2].o, p=h[2].p; if(h!==near[0]||nm) L.push('<b>'+esc(VN_OBJ[o]||o)+'</b>'); if(p.COLOUR&&o!=='LIGHTS') row('Màu',String(p.COLOUR).split(',').map(c=>VN_COL[c.trim()]||c).join(', '));
+    if(o==='LIGHTS'){ row('Đặc tính',String(p.object_text_eng||'').replace(/(\ds)(?=\d)/,'$1 ').replace(/(\dm)(?=\d)/,'$1 ')); row('Màu ánh sáng',String(p.COLOUR||'').split(',').map(c=>VN_COL[c.trim()]||c).join(', ')); row('Chu kỳ',p.SIGPER!=null?p.SIGPER+' giây':null); row('Cao',p.HEIGHT!=null?p.HEIGHT+' m':null); row('Tầm sáng',p.VALNMR!=null?p.VALNMR+' nm':null); if(p.n) row('Số góc đèn',p.n.length); }
+    if(p.VALSOU!=null) row('Độ sâu trên đỉnh',p.VALSOU+' m'); else if(/WRECKS|OBSTRN|UWTROC/.test(o)) row('Độ sâu trên đỉnh','không rõ'); if(p.COMCHA) row('Kênh VHF',String(p.COMCHA).replace(/[\[\]]/g,'')); if(p.INFORM) row('Ghi chú',String(p.INFORM).slice(0,160)); }
+  const p=near[0][2].p; if(p.cell_name) L.push('<span style="opacity:.7">Tờ hải đồ '+esc(p.cell_name)+'</span>'); const ll=s2ll(b[0],b[1]); showPopup(x,y,esc(nm||VN_OBJ[near[0][2].o]||near[0][2].o),L.join('<br>'),[['Đi tới đây',()=>startNav(nm||'Điểm chọn',[ll]),'go'],...(fix?[['Ngắm từ tàu tới đây',()=>ebStart(ll),'angle']]:[]),['Đánh dấu điểm',()=>addWpt(ll),'pin']]); return true; }
+/* Độ sâu, khu vực tại chỗ nhấn giữ */
+async function vecAt(p){ const z=Math.max(6,Math.min(14,Math.round(S.zoom))), n=1<<z, X=lon2x(p.lon)*n, Y=lat2y(p.lat)*n; for(const c of orderedCharts().reverse()){ if(set.charts[c.id]===false||!vecOk(c)||!c.bounds||p.lon<c.bounds[0]||p.lon>c.bounds[2]||p.lat<c.bounds[1]||p.lat>c.bounds[3]) continue;
+    const r=await vecCall('query',{id:c.id,z,x:Math.floor(X),y:Math.floor(Y),mz:c.maxzoom,u:X-Math.floor(X),v:Y-Math.floor(Y)}); if(r&&(r.cell||r.areas.length)) return r; } return null; }
+function vecAtTxt(r){ if(!r) return ''; const L=[]; if(r.d1!=null) L.push(r.d1<0?'Bãi cạn lộ khi nước ròng':'Vùng nước sâu '+(r.d2!=null&&r.d2>r.d1?r.d1+'–'+r.d2:'từ '+r.d1)+' m'); else if(r.land) L.push('Đất liền'); const seen=new Set(); for(const [o,n] of r.areas){ const t=(VN_OBJ[o]||o)+(n?': '+n:''); if(seen.has(t)||L.length>5) continue; seen.add(t); L.push(esc(t)); } return L.join('<br>'); }
 
 /* ================= Trạng thái hàng hải ================= */
 let fix=null;            // {lat,lon,sog,cog,acc,t}
@@ -904,8 +1102,9 @@ function draw(){
   want.clear();
   ctx.save();
   if(Math.abs(mapRotDeg)>=0.05){ ctx.translate(W/2,H/2); ctx.rotate(rotRad); ctx.translate(-W/2,-H/2); }
-  activeLayers().forEach((L,i)=>drawLayer(L,i));
+  vecVis=[]; activeLayers().forEach((L,i)=>drawLayer(L,i));
   ctx.restore();
+  drawVecPts();
   if(wxv) drawWx();
   if(eb) drawEb();
   // vết đã lưu + vết đang ghi
@@ -1067,7 +1266,7 @@ function tap(x,y){ const p=s2ll(x,y);
   if($('popup').style.display==='block'){ hidePopup(); return; }
   if(edgeHint&&Math.hypot(x-edgeHint.x,y-edgeHint.y)<=edgeHint.r){ resumeFollow(true); return; }
   if(eb){ ebTap(x,y); return; }
-  const h=hit(x,y); if(!h){ if(wxv){ wxv.pt=p; wxBar(); redraw(); } return; }
+  const h=hit(x,y); if(!h&&!wxv&&vecTap(x,y)) return; if(!h){ if(wxv){ wxv.pt=p; wxBar(); redraw(); } return; }
   if(h.type==='w') wptPopup(h.o,x,y);
   else { const a=h.o, id=h.id; let s=(a.aton?'Phao AIS':esc(shipType(a.stype)||'Tàu AIS'))+' · MMSI '+fmtMmsi(id)+'<br>Tốc độ '+(a.sog!=null?a.sog.toFixed(1)+' kn':'--')+' · Hướng '+(a.cog!=null&&a.cog<360?fmt3(a.cog)+'°':'--');
     { const z=a.aton?'':aisSzTxt(a); if(z) s+='<br>'+z; }
@@ -1079,6 +1278,8 @@ function tap(x,y){ const p=s2ll(x,y);
     showPopup(x,y,esc(aisLbl(id,a)),s,acts); } }
 function longPress(x,y){ if(mode) return; const p=s2ll(x,y); let s=fmtPos(p);
   if(fix) s+='<br>Cách tàu '+fmtNm(distNm(fix,p))+' · P.vị '+fmt3(bearing(fix,p))+'°';
+  if(charts.some(vecOk)) vecAt(p).then(r=>{ const t=vecAtTxt(r), e=$('popup').querySelector('.s'); if(t&&e&&$('popup').style.display==='block'&&e.dataset.p===id) e.insertAdjacentHTML('beforeend','<br>'+t); },()=>{});
+  const id=String(Date.now()); setTimeout(()=>{ const e=$('popup').querySelector('.s'); if(e) e.dataset.p=id; },0);
   showPopup(x,y,'Vị trí đã chọn',s,[
     ['Đánh dấu điểm',()=>addWpt(p),'pin'],
     ['Đi tới đây',()=>startNav('Điểm chọn',[p]),'go'],
@@ -2166,7 +2367,9 @@ function checkAnchor(){ if(!anchor||!fix) return; const d=distNm(anchor,fix)*185
   setAlarm('anchor', d>anchor.r ? `TRÔI NEO! Cách điểm neo ${Math.round(d)} m` : null); }
 
 /* ================= Hải đồ (MBTiles, KAP, SQLiteDB) ================= */
-function refreshCharts(){ try{ charts = NA ? JSON.parse(NA.listCharts()) : []; }catch(e){ charts=[]; } redraw(); }
+function refreshCharts(){ try{ charts = NA ? JSON.parse(NA.listCharts()) : []; for(const c of charts) if(c.format==='pbf'&&/^\/|enc_tile/.test(c.name)&&c.bounds) c.name=vecName(c.bounds); }catch(e){ charts=[]; } redraw(); }
+/* tệp vector thường mang tên máy sinh (enc_tile_6_51_28): đặt lại theo vùng phủ cho dễ nhận */
+const vecName=b=>{ const la=v=>Math.abs(Math.round(v))+(Math.round(v)===0?'°':v<0?'°N':'°B'), lo=v=>Math.abs(Math.round(v))+(Math.round(v)===0?'°':v<0?'°T':'°Đ'); return 'Vector '+la(b[1])+' đến '+la(b[3])+', '+lo(b[0])+' đến '+lo(b[2]); };
 let chT=0;   // thêm cả thư mục báo thay đổi hàng trăm lần: gộp lại, mỗi 0,4 giây vẽ một lần
 window.onChartsChanged=function(newId){ if(!newId){ if(!chT) chT=setTimeout(()=>{ chT=0; chartsRefresh(); },400); return; } chartsRefresh(newId); };
 function chartsRefresh(newId){ refreshCharts(); if(newId){ set.charts[newId]=true; saveSet(); const c=charts.find(c=>c.id===newId); if(c){ if(c.bounds) fitBounds(c.bounds); if(S.zoom<c.minzoom){ S.zoom=c.minzoom; redraw(); } } } if($('panel').style.display==='flex'&&$('panel').dataset.t==='Hải đồ'){ const l=$('chlist'), st=l?l.scrollTop:0; showLayers(); if($('chlist')) $('chlist').scrollTop=st; } }
@@ -2175,7 +2378,7 @@ window.onToast=toast;
 function showLayers(){ const oc=orderedCharts().reverse();   // hiển thị lớp trên cùng trước
   const sw=(l,sub,on,f)=>`<div class="cg-row"><div class="lbl">${l}${sub?`<small>${sub}</small>`:''}</div>${tgHtml(on,f)}</div>`;
   openPanel('Hải đồ',`<div class="mgl" style="margin-top:4px;display:flex;align-items:center;gap:8px"><span style="flex:1">Hải đồ trong máy${oc.length>1?' ('+oc.length+')':''}</span>${oc.length>4?`<button class="mini" onclick="chartsAll(true)">Bật hết</button><button class="mini" onclick="chartsAll(false)">Tắt hết</button>`:''}</div><div class="card-grp" id="chlist"${oc.length>6?' style="max-height:42vh;overflow:auto"':''}>`+
-  (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${c.format==='pbf'?'Dạng vector, chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
+  (oc.length?oc.map(c=>`<div class="cg-row"><div class="lbl" style="overflow:hidden" onclick="zoomChart(${jsa(c.id)})"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><small>${vecOk(c)?'Hải đồ vector':c.format==='pbf'?'Dạng vector này chưa hỗ trợ':'Zoom '+c.minzoom+'–'+c.maxzoom} · ${drvSz(c.size)}</small></div>${tgHtml(set.charts[c.id]!==false,`set.charts[${jsa(c.id)}]=this.checked;saveSet();redraw()`)}<button class="icb" style="margin-right:-8px" aria-label="Thao tác khác" onclick="chartMenu(${jsa(c.id)})">${ic('more')}</button></div>`).join(''):'<div class="cg-row"><div class="lbl">Chưa có hải đồ nào<small>Tải từ kho bên dưới, hoặc thêm tệp có sẵn trong máy</small></div></div>')+`</div>
   <div class="grid"><button class="b p" onclick="pickFolder()">${ic('folder')}Chọn thư mục</button><button class="b" onclick="pickChart()">${ic('plus')}Chọn từng tệp</button></div>
   <p class="note" style="margin:0 2px">Chọn thư mục: app tự tìm và thêm mọi hải đồ, kể cả trong thư mục con.${PC?'':' Android không cho chọn thẳng thư mục Tải về hay bộ nhớ gốc, hãy để hải đồ trong một thư mục riêng.'}</p>
   <div class="mgl">Tải từ kho</div><div class="grid" id="drvcats" style="padding-top:0">${drvCatsHtml()}</div>
@@ -2267,7 +2470,7 @@ function chartsAll(on){ for(const c of charts) set.charts[c.id]=on; saveSet(); r
 function pickChart(){ if(NA) NA.pickMbtiles(); else toast('Chỉ dùng được trong app Android'); }
 function zoomChart(id){ const c=charts.find(c=>c.id===id); if(c&&c.bounds){ closePanel(); fitBounds(c.bounds); if(S.zoom<c.minzoom) S.zoom=c.minzoom; redraw(); } }
 function delChart(id){ confirmBox('Xoá hải đồ này khỏi app?',()=>dropCharts([id])); }
-function dropCharts(ids){ for(const id of ids){ if(NA) NA.deleteChart(id); delete set.charts[id]; } saveSet(); const pre=new Set(ids.map(id=>'m_'+id)); for(const [k,v] of [...tiles]) if(pre.has(k.slice(0,k.lastIndexOf('/',k.lastIndexOf('/',k.lastIndexOf('/')-1)-1)))){ if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } refreshCharts(); showLayers(); }
+function dropCharts(ids){ for(const id of ids){ if(NA) NA.deleteChart(id); delete set.charts[id]; } saveSet(); const pre=new Set(ids.map(id=>'m_'+id)); for(const [k,v] of [...tiles]) if(pre.has(k.slice(0,k.lastIndexOf('/',k.lastIndexOf('/',k.lastIndexOf('/')-1)-1)))){ if(v.img&&v.img.close) v.img.close(); tiles.delete(k); } if(vecW) for(const id of ids) vecW.forEach(w=>w.postMessage({clear:id})); refreshCharts(); showLayers(); }
 function applyNight(){ document.body.classList.toggle('night',!!set.night); document.documentElement.classList.toggle('nred',set.scheme==='night'); if(!$('redv')){ const e=document.createElement('div'); e.id='redv'; document.documentElement.appendChild(e); } $('bscheme').innerHTML=ic(SCH[set.scheme][1]); }
 
 /* ================= Thời tiết (Open-Meteo) ================= */
@@ -3143,13 +3346,13 @@ let setQ='';
 const bs=()=>showSettings(), SIDX=[
  ['Kích thước tàu','dài rộng chiều mớn thân ăng ten antenna',()=>showBoatDims(),''],['MMSI tàu mình','mmsi số hiệu',()=>showBoatSettings(),'MMSI'],['Vạch dự đoán hướng đi của tàu mình','vector cog phút',()=>showBoatSettings(),'Vạch dự đoán'],['Vòng cự ly quanh tàu','range ring vrm',()=>showBoatSettings(),'Vòng'],['Mức tiêu thụ dầu','nhiên liệu dầu lít fuel',()=>showBoatSettings(),'nhiên liệu'],['Tốc độ dự kiến','kn thời gian eta',()=>showRoutes(),'Tốc độ dự kiến'],
  ['Báo động đâm va (CPA, TCPA)','cpa tcpa va chạm collision',()=>showAlarms(bs),'Nguy cơ đâm va'],['Báo trôi neo, canh neo','neo anchor trôi',()=>showAnchor(),''],['Báo nước cạn','độ sâu cạn depth shallow',()=>showAlarms(bs),'Nước cạn'],['Báo lệch tuyến','xte xtd lệch',()=>showAlarms(bs),'Lệch tuyến'],['Báo mất GPS, mất kết nối','gps mất tín hiệu',()=>showAlarms(bs),'Mất GPS'],['Báo sắp tới điểm, vòng tới điểm','waypoint tới điểm bán kính arrival',()=>showAlarms(bs),'điểm'],['Chạy nền khi tắt màn hình','nền pin tắt màn hình background',()=>showAlarms(bs),'Chạy nền'],
- ['Hải đồ trong máy, tải hải đồ','mbtiles kap bản đồ tải thêm tệp thư mục folder chart',()=>showLayers(),''],['Bản đồ nền OpenStreetMap, phao tiêu','osm openseamap phao đèn biển',()=>showLayers(),'OpenStreetMap'],['Màn hình ngày, chạng vạng, đêm đỏ','ban đêm tối sáng đỏ night',()=>showDisplay(),'Màn hình'],['Hướng bản đồ: Bắc, mũi tàu, tuyến','xoay north head up route',()=>showDisplay(),'Hướng bản đồ'],['Hoa la bàn','la bàn compass',()=>showDisplay(),'Hoa la bàn'],['Ô thủy triều trên hải đồ','thủy triều nước tide',()=>showDisplay(),'thủy triều'],['Bám theo tàu','follow tự về tàu',()=>showDisplay(),'Bám theo tàu'],['Kiểu toạ độ (độ phút giây)','tọa độ dms đơn vị',()=>showDisplay(),'Kiểu toạ độ'],['Tốc độ tải hải đồ, tiết kiệm pin','pin nóng máy hiệu năng',()=>showDisplay(),'Tốc độ tải'],
+ ['Hải đồ trong máy, tải hải đồ','mbtiles kap bản đồ tải thêm tệp thư mục folder chart',()=>showLayers(),''],['Hải đồ vector: vùng nước nông, số độ sâu','vector enc nông cạn độ sâu đèn tên phao',()=>showDisplay(),'Vùng nước nông',()=>charts.some(vecOk)],['Bản đồ nền OpenStreetMap, phao tiêu','osm openseamap phao đèn biển',()=>showLayers(),'OpenStreetMap'],['Màn hình ngày, chạng vạng, đêm đỏ','ban đêm tối sáng đỏ night',()=>showDisplay(),'Màn hình'],['Hướng bản đồ: Bắc, mũi tàu, tuyến','xoay north head up route',()=>showDisplay(),'Hướng bản đồ'],['Hoa la bàn','la bàn compass',()=>showDisplay(),'Hoa la bàn'],['Ô thủy triều trên hải đồ','thủy triều nước tide',()=>showDisplay(),'thủy triều'],['Bám theo tàu','follow tự về tàu',()=>showDisplay(),'Bám theo tàu'],['Kiểu toạ độ (độ phút giây)','tọa độ dms đơn vị',()=>showDisplay(),'Kiểu toạ độ'],['Tốc độ tải hải đồ, tiết kiệm pin','pin nóng máy hiệu năng',()=>showDisplay(),'Tốc độ tải'],
  ['Nhật ký chuyến đi: tự ghi, giữ bao lâu','nhật ký log báo cáo excel 7 30 365 ngày',()=>showLog(),'Giữ nhật ký'],['Vết đi','ghi vết track',()=>showTracks(),''],
  ['Tìm tàu AIS','tìm tàu tên mmsi callsign hô hiệu',()=>showAisFind(bs),''],['Lọc loại tàu','ẩn tàu cá lọc filter',()=>showAisFilter(bs),''],['Màu mục tiêu AIS','màu loại tàu color',()=>showAisColor(bs),''],['Kích thước mục tiêu AIS','to nhỏ cỡ tàu size tam giác thân tàu',()=>showAisSet(bs),'Kích thước mục tiêu'],['Hiện tên tàu AIS','nhãn tên label',()=>showAisSet(bs),'Tên'],['Tàu AIS mất tín hiệu','lost xoá mất tín hiệu',()=>showAisSet(bs),'mất'],
  ['Kết nối AIS, GPS tàu, máy lái','wifi tcp udp com usb baud nmea signalk autopilot bluetooth',()=>showConns(),''],['Nguồn vị trí GPS','gps máy tàu ais nguồn',()=>showSources(),''],['Hiệu chỉnh la bàn','la bàn độ lệch compass con quay rot',()=>showSources(),'la bàn'],
  ['Tự tải dự báo gió, sóng','thời tiết gió sóng wifi noaa offline',()=>showWeather(),'Tự tải'],['Sao lưu, khôi phục, chuyển máy','backup gpx sao lưu khôi phục',()=>showGpx(),''],['Bản quyền, mã kích hoạt','bản quyền id máy mã kích hoạt mua',()=>showLicense(),''],['Phiên bản, liên hệ','zalo điện thoại hỗ trợ version',()=>showInfo(),''] ];
 const sPl=s=>plain(s).toLowerCase();
-function setFind(q){ const k=sPl(q), rk=x=>!k?0:x[2].startsWith(k)?3:x[2].includes(k)?2:(' '+x[3]+' ').includes(' '+k+' ')?1.5:(' '+x[3]).includes(' '+k)?1:0, w=sPl(q).split(' ').filter(Boolean); return SIDX.map((r,i)=>[i,r,sPl(r[0]),sPl(r[1])]).filter(([,,a,b])=>w.every(x=>a.includes(x)||b.includes(x))).sort((x,y)=>rk(y)-rk(x)); }
+function setFind(q){ const k=sPl(q), rk=x=>!k?0:x[2].startsWith(k)?3:x[2].includes(k)?2:(' '+x[3]+' ').includes(' '+k+' ')?1.5:(' '+x[3]).includes(' '+k)?1:0, w=sPl(q).split(' ').filter(Boolean); return SIDX.map((r,i)=>[i,r,sPl(r[0]),sPl(r[1])]).filter(([,r,a,b])=>(!r[4]||r[4]())&&w.every(x=>a.includes(x)||b.includes(x))).sort((x,y)=>rk(y)-rk(x)); }
 function setOpen(i){ const r=SIDX[i]; if(!r) return; r[2](); const pn=$('panel'), t=pn.dataset.t, k=r[3].toLowerCase(); let n=0;
   const go=()=>{ if(pn.style.display==='none'||pn.dataset.t!==t) return; panelBackFn=bs; const hd=pn.querySelector('header'); if(!hd.querySelector('.back')) hd.insertAdjacentHTML('afterbegin',`<button class="back" aria-label="Quay lại" onclick="panelBackFn&&panelBackFn()">${ic('back')}</button>`);
     if(!k) return; const e=[...pn.querySelectorAll('.cg-row,.sld-box,.cg-sub,.set-row,.cl,.mgl,.b')].find(x=>x.textContent.toLowerCase().includes(k)); if(e){ e.scrollIntoView({block:'center'}); e.classList.add('hl'); } else if(n++<20) setTimeout(go,300); /* bảng tải dữ liệu xong mới vẽ, ví dụ Thời tiết */ };
@@ -3175,6 +3378,9 @@ function showDisplay(){ const sw=(l,sub,on,f)=>`<div class="cg-row"><div class="
   <div class="mgl">Hướng bản đồ</div><div class="seg3">${[['north','Bắc ở trên'],['head','Theo mũi tàu'],['route','Theo tuyến']].map(([k,l])=>`<button class="${set.mapOrient===k?'on':''}" onclick="setMapOrient('${k}',1);showDisplay()">${l}</button>`).join('')}</div>
   <div class="card-grp">${sw('Hoa la bàn','Chạm vào hoa la bàn để đổi hướng bản đồ',set.compassShow!==false,'set.compassShow=this.checked;saveSet();updCompassVis()')}
   ${sw('Ô thủy triều trên hải đồ','Tự tải khi có mạng',set.tideBox!==false,'setTideBox(this.checked)')}</div>
+  ${charts.some(vecOk)?`<div class="mgl">Hải đồ vector</div><div class="card-grp"><div class="cg-row"><div class="lbl">Vùng nước nông<small>Cạn hơn mức này tô xanh đậm, số độ sâu in đậm</small></div><input type="text" inputmode="decimal" style="width:64px" value="${set.vec.safe}" onchange="const v=parseFloat(String(this.value).replace(',','.'));if(v>=1&&v<=50)setVec('safe',v);showDisplay()"><span>m</span></div>
+  ${sw('Số độ sâu, chất đáy','',set.vec.snd,"setVec('snd',this.checked)")}${sw('Tên phao, địa danh','',set.vec.txt,"setVec('txt',this.checked)")}${sw('Đèn biển','',set.vec.lit,"setVec('lit',this.checked)")}</div>
+  <p class="note" style="margin:4px 2px 0">Chạm vào phao, đèn, xác tàu để xem chi tiết. Nhấn giữ trên mặt nước để xem độ sâu và khu vực tại đó. Khi nhìn xa, đá ngầm và xác tàu được ẩn bớt: phóng gần (thước dưới 2 nm) để thấy đủ.</p>`:''}
   <div class="mgl">Bám theo tàu</div>
   <div class="cl">Cách giữ tàu trên màn hình</div><select onchange="set.followMode=this.value;saveSet();if(follow&&!followPaused)keepVesselInView(true)">
    <option value="lock" ${set.followMode!=='edge'?'selected':''}>Bản đồ luôn chạy theo tàu</option>

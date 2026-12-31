@@ -320,8 +320,12 @@ public class MainActivity extends Activity implements LocationListener {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
     }
 
-    WebResourceResponse image(byte[] d) {
+    WebResourceResponse image(byte[] d) throws Exception {
         String mime = "image/png";
+        if (d.length > 2 && (d[0] & 0xff) == 0x1f && (d[1] & 0xff) == 0x8b) {      // ô vector nén gzip
+            d = readAll(new java.util.zip.GZIPInputStream(new ByteArrayInputStream(d), 65536));
+            mime = "application/x-protobuf";
+        }
         if (d.length > 3) {
             if ((d[0] & 0xff) == 0xff && (d[1] & 0xff) == 0xd8) mime = "image/jpeg";
             else if (d[0] == 'R' && d[1] == 'I' && d[2] == 'F') mime = "image/webp";
@@ -395,8 +399,25 @@ public class MainActivity extends Activity implements LocationListener {
             Cursor c = db.rawQuery(q, null);
             try { return c.moveToFirst() ? c.getBlob(0) : null; } finally { c.close(); }
         } catch (Exception e) {
+            if (sq == null) try { return bigTile(db, z, x, tmsY); } catch (Exception ignored) {}
             return null;   // tệp vừa bị xoá hoặc thay
         }
+    }
+
+    /** Ô lớn hơn cửa sổ 2 MB của Cursor: đọc từng khúc 1 MB. */
+    byte[] bigTile(SQLiteDatabase db, int z, int x, int tmsY) {
+        String w = " FROM tiles WHERE zoom_level=" + z + " AND tile_column=" + x + " AND tile_row=" + tmsY + " LIMIT 1";
+        int n;
+        try (Cursor c = db.rawQuery("SELECT length(tile_data)" + w, null)) { if (!c.moveToFirst()) return null; n = c.getInt(0); }
+        if (n <= 0 || n > (64 << 20)) return null;
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(n);
+        for (int p = 1; p <= n; p += 1 << 20)
+            try (Cursor c = db.rawQuery("SELECT substr(tile_data," + p + "," + (1 << 20) + ")" + w, null)) {
+                if (!c.moveToFirst()) return null;
+                byte[] d = c.getBlob(0);
+                o.write(d, 0, d.length);
+            }
+        return o.toByteArray();
     }
 
     byte[] onlineTile(String src, int z, int x, int y) throws Exception {
@@ -667,7 +688,7 @@ public class MainActivity extends Activity implements LocationListener {
                 c.close();
             }
             String fmt = "png";
-            Cursor c = db.rawQuery("SELECT tile_data FROM tiles LIMIT 1", null);
+            Cursor c = db.rawQuery("SELECT substr(tile_data,1,16) FROM tiles LIMIT 1", null);      // chỉ cần vài byte đầu: ô vector có thể lớn hơn mức 2 MB Cursor đọc được
             if (c.moveToFirst()) {
                 byte[] d = c.getBlob(0);
                 if (d != null && d.length > 2) {
@@ -689,6 +710,8 @@ public class MainActivity extends Activity implements LocationListener {
             o.put("minzoom", minz);
             o.put("maxzoom", maxz);
             o.put("format", fmt);
+            String js = meta.get("json");
+            if ("pbf".equals(fmt) && js != null && js.contains("\"depth_area\"")) o.put("enc", true);      // hải đồ vector kiểu S-57: app vẽ được
             o.put("size", f.length());
             String bs = meta.get("bounds");
             if (bs != null) {
