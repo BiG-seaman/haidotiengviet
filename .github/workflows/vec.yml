@@ -1,0 +1,23 @@
+name: Ma hoa kho hai do vector
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/vec_run.txt']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: vec
+jobs:
+  lock:
+    if: github.repository == 'BiG-seaman/haidotiengviet' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q cryptography==44.0.0
+      - run: python -u tools/vec_lock.py
