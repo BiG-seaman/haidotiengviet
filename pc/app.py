@@ -11,6 +11,7 @@ Cửa sổ dùng Microsoft Edge WebView2 (qua pywebview). Nếu không có, mở
 """
 import gzip
 import base64, hashlib, math, http.server, io, json, os, queue, re, socket, socketserver, sqlite3, sys, threading, time
+import s57
 import pathlib, secrets, shutil, tempfile, urllib.error, urllib.parse, urllib.request, webbrowser
 
 APP_NAME = "Hải đồ VN"
@@ -467,6 +468,7 @@ class Charts:
 
 
 CHARTS = None
+S57 = s57.Store(os.path.join(ROOT, "s57"), os.path.join(BASE, "basemap", "s57.hdp"))
 
 ONLINE = {"osm": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           "sea": "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"}
@@ -812,6 +814,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self.send(200, gzip.decompress(d), "application/x-protobuf", {"Cache-Control": "max-age=86400"})
                 ct = "image/jpeg" if d[:2] == b"\xff\xd8" else "image/webp" if d[:2] == b"RI" else "image/png"
                 return self.send(200, d, ct, {"Cache-Control": "max-age=86400"})
+            m = re.match(r"^/s57/(?:pack|b/(\w+)|u/(\w+)/(\d{3}))$", p)
+            if m:                                       # hải đồ S-57: bộ đi kèm (đã mã hoá) và ô người dùng thêm
+                d = S57.index if p == "/s57/pack" else S57.packed(m.group(1)) if m.group(1) else S57.own(m.group(2), m.group(3))
+                return self.send(200, d, "application/octet-stream", {"Cache-Control": "no-store"}) if d else self.send(404)
+            if p == "/api/s57list":
+                return self.send(200, json.dumps(S57.list()).encode("utf-8"), "application/json")
             if p == "/api/load":
                 f = key_file(q.get("k", ""))
                 return self.send(200, open(f, "rb").read()) if os.path.exists(f) else self.send(204)
@@ -887,6 +895,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(204)
             if p == "/api/delete_chart":
                 CHARTS.remove(q.get("id", ""))
+                return self.send(204)
+            if p == "/api/s57delete":
+                S57.delete(q.get("n", ""))
                 return self.send(204)
             if p == "/api/import_gpx":
                 with DIALOG_LOCK:
@@ -1286,9 +1297,26 @@ def split_pick(mb):
 
 def pick_mbtiles():
     with DIALOG_LOCK:
-        paths = dialog("open", True, ["Hải đồ (*.mbtiles;*.kap;*.sqlitedb)", "MBTiles (*.mbtiles)", "BSB KAP (*.kap)", "SQLiteDB (*.sqlitedb)", "Tất cả (*.*)"])
+        paths = dialog("open", True, ["Hải đồ (*.mbtiles;*.kap;*.sqlitedb;*.000;*.0??;*.zip)", "S-57 ENC (*.000;*.0??;*.zip)", "MBTiles (*.mbtiles)", "BSB KAP (*.kap)", "SQLiteDB (*.sqlitedb)", "Tất cả (*.*)"])
     if not paths:
         return
+    enc = [p for p in paths if s57.NAME.match(os.path.basename(p)) or p.lower().endswith(".zip")]
+    if enc:
+        r = s57.tally()
+        for p in enc:
+            try:
+                if p.lower().endswith(".zip"):
+                    if not S57.add_zip(p, r):
+                        toast("Trong tệp zip này không có hải đồ S-57: " + os.path.basename(p))
+                else:
+                    S57.add_path(p, r)
+            except OSError as e:
+                log("s57", p, e); r["bad"] += 1
+        if any(r.values()):
+            EV.send("onS57Done", r)
+        paths = [p for p in paths if p not in enc]
+        if not paths:
+            return
     last, ok = None, 0
     for i, pth in enumerate(paths):
         cid = CHARTS.open(pth)
@@ -1340,7 +1368,7 @@ def pick_folder():
 
 def import_folder(root):
     """Tìm mọi tệp hải đồ trong thư mục và thư mục con rồi mở tại chỗ (không chép)."""
-    found, packed, dirs, last, locked = [], 0, 0, 0.0, []
+    found, packed, dirs, last, locked, enc, zips = [], 0, 0, 0.0, [], [], []
     for d, subs, files in os.walk(root, onerror=locked.append):
         if FOLDER["cancel"]:
             break
@@ -1350,11 +1378,15 @@ def import_folder(root):
             e = os.path.splitext(f)[1].lower()
             if e in CHART_EXT and not f.startswith("."):
                 found.append(os.path.join(d, f))
-            elif e in (".zip", ".rar", ".7z"):
+            elif s57.NAME.match(f):
+                enc.append(os.path.join(d, f))
+            elif e == ".zip":
+                zips.append(os.path.join(d, f))
+            elif e in (".rar", ".7z"):
                 packed += 1
         if time.time() - last > 0.25:
             last = time.time()
-            EV.send("onFolderScan", dirs, len(found))
+            EV.send("onFolderScan", dirs, len(found) + len(enc))
     found.sort(key=lambda p: (p.count(os.sep), p.lower()))      # thư mục ngoài trước, thư mục con sau
     with CHARTS.lock:
         have = [v["path"] for v in CHARTS.items.values()] + [e["path"] for e in CHARTS.wait]
@@ -1402,7 +1434,24 @@ def import_folder(root):
                 fail.append(os.path.basename(p))
     if ids:
         CHARTS.save()
-    return {"ids": ids, "found": len(found), "skip": skip, "fail": fail, "failN": fail_n, "packed": packed, "locked": len(locked), "cancel": FOLDER["cancel"]}
+    tal, seen = s57.tally(), 0
+    for i, p in enumerate(enc + zips):
+        if FOLDER["cancel"]:
+            break
+        if time.time() - last > 0.25:
+            last = time.time()
+            EV.send("onFolderProgress", i + 1, len(enc) + len(zips), os.path.basename(p), i, len(enc) + len(zips))
+        try:
+            if i < len(enc):
+                S57.add_path(p, tal)
+            else:
+                k = S57.add_zip(p, tal, lambda: FOLDER["cancel"])
+                seen += k
+                packed += not k
+        except OSError as e:
+            log("s57", p, e)
+            tal["bad"] += 1
+    return {"ids": ids, "s57": tal if any(tal.values()) else None, "found": len(found) + len(enc) + seen, "skip": skip, "fail": fail, "failN": fail_n, "packed": packed, "locked": len(locked), "cancel": FOLDER["cancel"]}
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -1486,6 +1535,31 @@ def selftest(url):
         assert not import_folder(tmp)["ids"], "folder lan 2"
         for c in r["ids"]:
             CHARTS.remove(c)
+        # S-57: nhận tệp gốc, cập nhật, zip; bỏ tệp mã hoá và bản cũ hơn
+        import zipfile
+        def cell(ed, up):
+            v = b"\x0a\x01\0\0\0\x01\x05AA4TEST1.000\x1f%d\x1f%d\x1f2026010220260102\x1e" % (ed, up)
+            rec = lambda t, v: b"%05d D     %05d   5504" % (24 + 15 + len(v), 39) + t + b"%05d%05d" % (len(v), 0) + b"\x1e" + v
+            return rec(b"0000", b"x\x1e") + rec(b"DSID", v)
+        zp = os.path.join(tmp, "enc.zip")
+        with zipfile.ZipFile(zp, "w") as z:
+            z.writestr("ENC_ROOT/AA4TEST1.000", cell(2, 0)); z.writestr("ENC_ROOT/AA4TEST1.001", cell(2, 1)); z.writestr("ENC_ROOT/AA4LOCKD.000", bytes(range(200, 250)) * 9); z.writestr("README.TXT", "x")
+        st, t = s57.Store(os.path.join(tmp, "s57"), "khong co"), s57.tally()
+        assert st.add_zip(zp, t) == 3 and (t["n"], t["up"], t["lock"]) == (1, 1, 1), "s57 zip %r" % (t,)
+        st.add("AA4TEST1.000", cell(1, 0), t); st.add("aa4test1.000", cell(2, 0), t)
+        assert (t["old"], t["skip"]) == (1, 1) and st.list()[0]["f"] == ["000", "001"], "s57 cu %r" % (t,)
+        st.add("AA4TEST1.000", cell(3, 0), t)
+        assert st.list()[0]["f"] == ["000"] and st.own("AA4TEST1", "000") == cell(3, 0), "s57 moi"
+        st.delete("*")
+        assert not st.list(), "s57 xoa"
+        pk = os.path.join(BASE, "basemap", "s57.hdp")
+        if os.path.exists(pk):                   # bản phát hành: bộ S-57 đi kèm phải đủ và đã mã hoá
+            cs = json.loads(get("/s57/pack").read())["cells"]
+            assert len(cs) > 100, "s57 pack"
+            for c in cs:
+                b = get("/s57/b/" + c["n"]).read()
+                assert b[:4] == b"HDV\x01" and len(b) == c["z"], "s57 " + c["n"]
+            out.append("S57 %d o" % len(cs))
         import serial  # noqa: F401  (kiểm tra đã đóng gói pyserial)
         out.append("SELFTEST OK")
         code = 0

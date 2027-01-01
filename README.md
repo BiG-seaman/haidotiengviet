@@ -17,7 +17,7 @@ Mở thư mục này bằng Android Studio → *Build → Build APK(s)*.
 
 ## Nạp hải đồ MBTiles
 Nút ▤ (Lớp hải đồ) → **Nạp tệp .mbtiles** → chọn tệp. App chép tệp vào bộ nhớ riêng nên cần đủ dung lượng trống;
-nạp xong có thể xoá tệp gốc. Chỉ hỗ trợ MBTiles dạng ảnh (PNG/JPG/WebP), không hỗ trợ dạng vector (pbf).
+nạp xong có thể xoá tệp gốc. Đọc được MBTiles dạng ảnh, MBTiles vector kiểu S-57, KAP, SQLiteDB và ENC S-57 (.000, .001…, hoặc zip).
 
 ## Lưu ý
 - Bản đồ nền OpenStreetMap/OpenSeaMap cần mạng lần đầu; vùng đã xem sẽ được lưu để dùng offline.

@@ -341,6 +341,13 @@ public class MainActivity extends Activity implements LocationListener {
         if (path == null || path.equals("/") || path.equals("/index.html"))
             return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
         String[] p = path.split("/");
+        if (p.length > 2 && "s57".equals(p[1])) {
+            byte[] d = "pack".equals(p[2]) ? s57Index() : p.length == 4 && "b".equals(p[2]) ? s57Packed(p[3]) : p.length == 5 && "u".equals(p[2]) ? s57().own(p[3], p[4]) : null;
+            if (d == null) return null;
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-store");
+            return new WebResourceResponse("application/octet-stream", null, 200, "OK", h, new ByteArrayInputStream(d));
+        }
         if (p.length != 6) return null;
         int z = Integer.parseInt(p[3]), x = Integer.parseInt(p[4]), y = Integer.parseInt(p[5]);
         if (z < 0 || z > 22) return null;
@@ -348,6 +355,63 @@ public class MainActivity extends Activity implements LocationListener {
         if ("m".equals(p[1])) d = chartTile(p[2], z, x, y);
         else if ("t".equals(p[1])) d = onlineTile(p[2], z, x, y);
         return d == null ? null : image(d);
+    }
+
+    // ---------- Hải đồ S-57 ----------
+    S57Store s57Dir;
+    S57Store s57() {
+        if (s57Dir == null) s57Dir = new S57Store(new File(chartDir(), "s57"));
+        return s57Dir;
+    }
+
+    // Bộ S-57 đi kèm bản cài (assets/s57.hdp, không nén trong APK nên đọc nhảy đoạn được): "HDS57" 1 0 0, độ dài mục lục, mục lục JSON, rồi các ô đã mã hoá
+    final Map<String, long[]> s57At = new HashMap<>();
+    byte[] s57Idx;
+
+    byte[] s57Read(long off, int n) throws Exception {
+        try (android.content.res.AssetFileDescriptor a = getAssets().openFd("s57.hdp"); FileInputStream in = new FileInputStream(a.getFileDescriptor())) {
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(n).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            long p = a.getStartOffset() + off;
+            while (b.hasRemaining()) { int k = in.getChannel().read(b, p + b.position()); if (k <= 0) throw new java.io.EOFException(); }
+            return b.array();
+        }
+    }
+
+    synchronized byte[] s57Index() {
+        if (s57Idx == null) try {
+            byte[] h = s57Read(0, 12);
+            if (!new String(h, 0, 5, StandardCharsets.US_ASCII).equals("HDS57") || h[5] != 1) return null;
+            int n = java.nio.ByteBuffer.wrap(h, 8, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
+            byte[] d = s57Read(12, n);
+            JSONArray c = new JSONObject(new String(d, StandardCharsets.UTF_8)).getJSONArray("cells");
+            for (int i = 0; i < c.length(); i++) { JSONObject o = c.getJSONObject(i); s57At.put(o.getString("n"), new long[]{12L + n + o.getLong("o"), o.getLong("z")}); }
+            s57Idx = d;
+        } catch (Exception e) { return null; }
+        return s57Idx;
+    }
+
+    byte[] s57Packed(String name) throws Exception {
+        if (s57Index() == null) return null;
+        long[] a = s57At.get(name);
+        return a == null ? null : s57Read(a[0], (int) a[1]);
+    }
+
+    String nameOf(Uri u) {
+        try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    /** Chép một tệp S-57 hoặc một tệp zip chứa S-57. Trả về số tệp S-57 thấy được. */
+    int s57Import(Uri u, String name, S57Store.Tally t) {
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            if (in == null) return 0;
+            if (!S57Store.isCell(name)) return s57().addZip(in, t, () -> impCancel);
+            byte[] d = S57Store.read(in, S57Store.MAX);
+            if (d == null) t.bad++; else s57().add(name, d, t);
+            return 1;
+        } catch (Exception e) { t.bad++; return 0; }
     }
 
     static SQLiteDatabase openDb(String path) {
@@ -826,6 +890,7 @@ public class MainActivity extends Activity implements LocationListener {
         java.util.Set<String> seen = new java.util.HashSet<>();
         q.add(new String[]{root, ""});
         seen.add(root);
+        java.util.List<FItem> enc = new java.util.ArrayList<>(), zips = new java.util.ArrayList<>();
         int dirs = 0, packed = 0, skip = 0, failN = 0, locked = 0;
         long lastT = 0;
         JSONArray ids = new JSONArray(), fail = new JSONArray();
@@ -846,6 +911,11 @@ public class MainActivity extends Activity implements LocationListener {
                         f.uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
                         f.name = name; f.parent = d[1]; f.size = c.isNull(3) ? -1 : c.getLong(3);
                         found.add(f);
+                    } else if (S57Store.isCell(name) || name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+                        FItem f = new FItem();
+                        f.uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                        f.name = name;
+                        (S57Store.isCell(name) ? enc : zips).add(f);
                     } else if (ChartFolder.isPacked(name)) packed++;
                 }
             } catch (Exception e) {
@@ -853,9 +923,9 @@ public class MainActivity extends Activity implements LocationListener {
                 locked++;
             }
             long now = System.currentTimeMillis();
-            if (now - lastT > 250) { lastT = now; js("window.onFolderScan&&onFolderScan(" + dirs + "," + found.size() + ")"); }
+            if (now - lastT > 250) { lastT = now; js("window.onFolderScan&&onFolderScan(" + dirs + "," + (found.size() + enc.size()) + ")"); }
         }
-        r.put("found", found.size()); r.put("packed", packed); r.put("locked", locked);
+        r.put("locked", locked);
 
         // Lọc trước khi chép: bỏ tệp không phải hải đồ và tệp đã có, rồi mới tính dung lượng cần
         java.util.List<FItem> todo = new java.util.ArrayList<>();
@@ -915,12 +985,34 @@ public class MainActivity extends Activity implements LocationListener {
                 js("window.onChartsChanged&&onChartsChanged()");
             } catch (Exception e) { failN++; if (fail.length() < 6) fail.put(f.name); }
         }
+        // S-57: ô rời trước, rồi tới các tệp zip (zip không chứa S-57 thì tính là tệp nén chưa mở được)
+        S57Store.Tally tal = new S57Store.Tally();
+        int inZip = 0, all = enc.size() + zips.size();
+        for (int i = 0; i < all && !impCancel; i++) {
+            FItem f = i < enc.size() ? enc.get(i) : zips.get(i - enc.size());
+            long now = System.currentTimeMillis();
+            if (now - lastT > 300) { lastT = now; js("window.onFolderProgress&&onFolderProgress(" + (i + 1) + "," + all + "," + JSONObject.quote(f.name) + "," + i + "," + all + ")"); }
+            int k = s57Import(f.uri, f.name, tal);
+            if (i >= enc.size()) { inZip += k; if (k == 0) packed++; }
+        }
+        if (tal.any()) r.put("s57", new JSONObject(tal.json()));
+        r.put("found", found.size() + enc.size() + inZip); r.put("packed", packed);
         r.put("skip", skip); r.put("failN", failN); r.put("cancel", impCancel);
     }
 
     // Chèn một hoặc nhiều tệp hải đồ (MBTiles / KAP / SQLiteDB), lần lượt từng tệp trên một luồng nền
-    void importMbtilesMany(final java.util.List<Uri> uris) {
+    void importMbtilesMany(final java.util.List<Uri> picked) {
         new Thread(() -> {
+            java.util.List<Uri> uris = new java.util.ArrayList<>();
+            S57Store.Tally t = new S57Store.Tally();
+            impCancel = false;
+            for (Uri u : picked) {
+                String nm = nameOf(u);
+                if (!S57Store.isCell(nm) && !nm.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) uris.add(u);
+                else if (s57Import(u, nm, t) == 0 && !t.any()) toast("Trong tệp zip này không có hải đồ S-57: " + nm);
+            }
+            if (t.any()) js("window.onS57Done&&onS57Done(" + t.json() + ")");
+            if (uris.isEmpty()) return;
             int ok = 0, total = uris.size();
             String lastId = null;
             for (int k = 0; k < total; k++) {
@@ -1340,6 +1432,9 @@ public class MainActivity extends Activity implements LocationListener {
                 }
             }
         }
+
+        @JavascriptInterface public String s57List() { return s57().list(); }
+        @JavascriptInterface public void s57Delete(String name) { s57().delete(name); }
 
         @JavascriptInterface public void importGpx() { ui.post(() -> pick(REQ_GPX_IN)); }
 

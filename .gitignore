@@ -3,3 +3,6 @@ build/
 app/build/
 local.properties
 __pycache__/
+pc/basemap/
+pc/web/index.html
+*.hdp

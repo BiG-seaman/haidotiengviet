@@ -14,6 +14,8 @@
     pickChartFolder:()=>{ post('/api/pick_folder'); },
     folderCancel:()=>{ post('/api/folder_cancel'); },
     deleteChart:id=>{ try{ sx('POST','/api/delete_chart?id='+encodeURIComponent(id),''); }catch(e){} },
+    s57List:()=>{ try{ const x=sx('GET','/api/s57list'); return x.status===200?x.responseText:'[]'; }catch(e){ return '[]'; } },
+    s57Delete:n=>{ try{ sx('POST','/api/s57delete?n='+encodeURIComponent(n),''); }catch(e){} },
     importGpx:()=>{ post('/api/import_gpx').then(t=>{ if(t&&window.onGpxImported) onGpxImported(t); }); },
     exportGpx:(n,c)=>{ post('/api/export_gpx?name='+encodeURIComponent(n),c).then(t=>{ if(t&&window.onToast) onToast(t); }); },
     exportFile:(n,m,c)=>{ post('/api/export_file?name='+encodeURIComponent(n),c).then(t=>{ if(t&&window.onToast) onToast(t); }); },

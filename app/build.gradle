@@ -11,8 +11,8 @@ android {
         applicationId(project.findProperty('appId') ?: 'vn.haido.mo')
         minSdk 24
         targetSdk((project.findProperty('playSdk') ?: '36') as int)
-        versionCode((project.findProperty('vCode') ?: '46') as int)
-        versionName '1.45'
+        versionCode((project.findProperty('vCode') ?: '47') as int)
+        versionName '1.46'
         // true = bản CH Play (dùng thử 15 ngày + gói năm Google Play Billing thay cho mã bản quyền)
         buildConfigField 'boolean', 'PLAY', ((project.findProperty('play') ?: 'false') == 'true').toString()
     }
@@ -55,7 +55,7 @@ android {
     }
 
     // không nén tệp hải đồ trong APK để chép ra nhanh
-    androidResources { noCompress 'mbtiles' }
+    androidResources { noCompress 'mbtiles', 'hdp' }
 
     lint { abortOnError false; checkReleaseBuilds false }
 }
