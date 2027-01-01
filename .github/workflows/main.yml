@@ -21,6 +21,8 @@ jobs:
         run: |
           mkdir -p /tmp/basemap
           gh release download basemap --repo "${{ github.repository }}" --pattern "*.mbtiles" --dir /tmp/basemap || echo "Chua co hai do nen mac dinh trong Releases (tag basemap)"
+          gh release download basemap --repo "${{ github.repository }}" --pattern "s57.hdp" --dir app/src/main/assets/      # bo S-57 di kem, da ma hoa
+          ls -la app/src/main/assets/
           f=$(ls /tmp/basemap/*.mbtiles 2>/dev/null | head -1)
           if [ -n "$f" ]; then cp "$f" app/src/main/assets/default.mbtiles; ls -la app/src/main/assets; fi
       - name: Build APK ky bang khoa rieng (GitHub Secrets)
