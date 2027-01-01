@@ -7,7 +7,7 @@ s57_pack.pack(open('thu/mau.zip','rb').read(),key,1,'thu/s57vn.hdp')
 L='https://haido-license.cong0586568569.workers.dev'; T='http://10.0.2.2:18777'
 p='app/src/main/assets/index.html'; s=open(p,encoding='utf8').read().replace(L,T)
 J=open('thu/test.js',encoding='utf8').read().replace('@KEY@',base64.b64encode(key).decode())
-s=s.replace('</body>','<script>'+J+'</script></body>') if '</body>' in s else s+'<script>'+J+'</script>'
+i=s.rindex('</body>'); s=s[:i]+'<script>'+J+'</script>'+s[i:]
 open(p,'w',encoding='utf8').write(s)
 p='app/src/main/java/vn/haido/mo/MainActivity.java'; s=open(p,encoding='utf8').read(); assert '"https://haido-license."' in s; s=s.replace('"https://haido-license."','"http://10.0.2.2"')
 s=s.replace('web.loadUrl("https://" + HOST + "/index.html");','WebView.setWebContentsDebuggingEnabled(true); web.loadUrl("https://" + HOST + "/index.html");'); open(p,'w',encoding='utf8').write(s)
