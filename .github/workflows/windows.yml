@@ -24,8 +24,6 @@ jobs:
           python pc/make_icon.py pc/icon.ico
           mkdir -p pc/basemap /tmp/basemap
           gh release download basemap --repo "${{ github.repository }}" --pattern "*.mbtiles" --dir /tmp/basemap || echo "Chua co hai do nen mac dinh trong Releases (tag basemap)"
-          gh release download basemap --repo "${{ github.repository }}" --pattern "s57.hdp" --dir pc/basemap/      # bo S-57 di kem, da ma hoa
-          ls -la pc/basemap/
           f=$(ls /tmp/basemap/*.mbtiles 2>/dev/null | head -1)
           if [ -n "$f" ]; then cp "$f" pc/basemap/default.mbtiles; else echo "khong co" > pc/basemap/README.txt; fi
           ls -la pc/basemap

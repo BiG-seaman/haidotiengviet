@@ -55,7 +55,7 @@ android {
     }
 
     // không nén tệp hải đồ trong APK để chép ra nhanh
-    androidResources { noCompress 'mbtiles', 'hdp' }
+    androidResources { noCompress 'mbtiles' }
 
     lint { abortOnError false; checkReleaseBuilds false }
 }

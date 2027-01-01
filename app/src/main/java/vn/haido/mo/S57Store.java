@@ -5,8 +5,11 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -27,8 +30,62 @@ final class S57Store {
         String json() { return "{\"n\":" + n + ",\"up\":" + up + ",\"skip\":" + skip + ",\"old\":" + old + ",\"lock\":" + lock + ",\"bad\":" + bad + "}"; }
     }
 
-    final File root;
-    S57Store(File root) { this.root = root; }
+    final File root, pack;
+    private Object[] idx;      // {mục lục JSON, tên ô -> {vị trí, dài}}
+
+    /** root: các ô người dùng thêm. pack: bộ tải từ kho, một tệp gồm "HDS57" 1 0 0, độ dài mục lục, mục lục JSON, rồi các ô đã mã hoá. */
+    S57Store(File root, File pack) { this.root = root; this.pack = pack; }
+
+    /** Mục lục của một bộ; null nếu hỏng hoặc thiếu. */
+    static Object[] readPack(File f) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[12];
+            r.readFully(h);
+            if (!new String(h, 0, 5, StandardCharsets.US_ASCII).equals("HDS57") || h[5] != 1) return null;
+            int n = (h[8] & 255) | (h[9] & 255) << 8 | (h[10] & 255) << 16 | (h[11] & 255) << 24;
+            if (n <= 0 || n > r.length()) return null;
+            byte[] d = new byte[n];
+            r.readFully(d);
+            Map<String, long[]> at = new HashMap<>();
+            long end = 0;
+            Matcher m = CELL.matcher(new String(d, StandardCharsets.UTF_8));
+            while (m.find()) {
+                long o = 12L + n + Long.parseLong(m.group(2)), z = Long.parseLong(m.group(3));
+                at.put(m.group(1), new long[]{o, z});
+                end = Math.max(end, o + z);
+            }
+            return at.isEmpty() || end != r.length() ? null : new Object[]{d, at};
+        } catch (Exception e) { return null; }
+    }
+    // mục lục do tools/s57_pack.py ghi: "n" đứng đầu, "o" và "z" đứng cuối mỗi ô
+    static final Pattern CELL = Pattern.compile("\\{\"n\":\"([A-Z0-9_]{1,16})\"[^{}]*?\"o\":(\\d+),\"z\":(\\d+)\\}");
+
+    private Object[] idx() { if (idx == null && pack.isFile()) idx = readPack(pack); return idx; }
+
+    synchronized byte[] index() { Object[] x = idx(); return x == null ? "{\"cells\":[]}".getBytes(StandardCharsets.UTF_8) : (byte[]) x[0]; }
+
+    @SuppressWarnings("unchecked")
+    synchronized byte[] packed(String name) {
+        Object[] x = idx();
+        long[] a = x == null ? null : ((Map<String, long[]>) x[1]).get(name);
+        if (a == null) return null;
+        try (RandomAccessFile r = new RandomAccessFile(pack, "r")) {
+            byte[] d = new byte[(int) a[1]];
+            r.seek(a[0]);
+            r.readFully(d);
+            return d;
+        } catch (Exception e) { return null; }
+    }
+
+    /** Thay bộ đang dùng bằng tệp vừa tải. */
+    synchronized boolean usePack(File part) {
+        Object[] x = readPack(part);
+        if (x == null) return false;
+        pack.delete();
+        if (!part.renameTo(pack)) return false;
+        idx = x;
+        return true;
+    }
 
     static boolean isCell(String name) { return name != null && NAME.matcher(name).matches(); }
 
@@ -147,7 +204,9 @@ final class S57Store {
         return s.append(']').toString();
     }
 
+    /** "*": mọi ô người dùng thêm; "pack": bộ tải từ kho; còn lại là tên một ô. */
     synchronized void delete(String name) {
+        if (name.equals("pack")) { idx = null; pack.delete(); return; }
         File[] ds = root.listFiles();
         if (ds != null) for (File d : ds) if (name.equals("*") || d.getName().equals(name)) {
             File[] fs = d.listFiles();

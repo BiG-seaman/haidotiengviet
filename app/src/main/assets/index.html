@@ -1134,9 +1134,10 @@ function setVec(k,v){ set.vec[k]=v; saveSet(); vecPurge(); redraw(); }
 /* ---- Máy dùng thử chỉ xem hải đồ nền đi kèm app và lớp nền trực tuyến; hải đồ khác mở khi đã mua bản quyền ---- */
 const trialOnly=()=>licSt.ready&&!vkPaid(), chOk=c=>c.id==='Hải đồ nền'||!trialOnly();
 function buySheet(){ actSheet('Cần mua bản quyền','Bản dùng thử chỉ xem được hải đồ nền. Mua bản quyền để mở hải đồ S-57, hải đồ vector, kho hải đồ và thêm hải đồ của bạn.',[['key','Mua hoặc nhập mã bản quyền',()=>showLicense()]]); }
-/* ---- Hải đồ S-57: bộ đi kèm app (đã mã hoá, chung chìa khoá với hải đồ vector) và các ô người dùng thêm ----
+/* ---- Hải đồ S-57: bộ Việt Nam tải từ kho (một tệp s57vn.hdp, đã mã hoá, chung chìa khoá với hải đồ vector) và các ô người dùng thêm ----
    Hai nguồn gộp thành một lớp. Trùng tên ô thì lấy lần xuất bản mới hơn. */
 const S57={L:[],err:[],busy:0,again:false};
+window.onS57Pack=()=>{ S57.b=null; set.charts.s57=true; saveSet(); s57Load().then(vkReady); };      // vừa tải xong bộ S-57 từ kho
 async function s57Fetch(n,src){ if(src==='b'){ const r=await fetch('/s57/b/'+n); if(!r.ok) throw new Error('thiếu'); return vkOpen(await r.arrayBuffer()); }
   const c=S57.u&&S57.u[n]; if(!c) throw new Error('thiếu'); const fs=await Promise.all(c.f.map(x=>fetch('/s57/u/'+n+'/'+x+'?'+c.t).then(r=>{ if(!r.ok) throw new Error('thiếu'); return r.arrayBuffer(); })));
   const o=new Uint8Array(fs.reduce((t,b)=>t+4+b.byteLength,4)), dv=new DataView(o.buffer); dv.setUint32(0,fs.length,true); let p=4; for(const b of fs){ dv.setUint32(p,b.byteLength,true); o.set(new Uint8Array(b),p+4); p+=4+b.byteLength; } return o.buffer; }
@@ -1152,8 +1153,12 @@ function s57Set(idx){ const m=new Map(S57.b.map(c=>[c.n,c])); S57.err=[]; for(co
   S57.L=[...m.values()]; if(vecW) vecW.forEach(w=>w.postMessage({s57:S57.L})); vecPurge('s57'); refreshCharts(); if($('panel').style.display==='flex'&&$('panel').dataset.t==='Hải đồ') showLayers(); }
 const s57LL=b=>{ const y=v=>Math.atan(Math.sinh(Math.PI*(1-2*v/1e7)))/D2R, x=v=>v/1e7*360-180; return [x(b[0]),y(b[3]),x(b[2]),y(b[1])]; };
 function s57Chart(){ const L=S57.L; if(!L.length) return null; const b=[0,1,2,3].map(i=>Math[i<2?'min':'max'](...L.map(c=>c.bb[i]))); return {id:'s57',name:S57.b.length?'Hải đồ S-57 Việt Nam':'Hải đồ S-57',format:'s57',enc:true,lock:S57.b.length>0,cells:L.length,minzoom:4,maxzoom:17,bounds:s57LL(b),size:L.reduce((t,c)=>t+(c.z||0),0)}; }
+/* cả bộ là một tệp: hỏi một câu rồi tải, không cần bảng chọn tệp */
+function s57Ask(f){ let have=false, free=-1; try{ have=JSON.parse(NA.driveState()||'{}')[f.name]===f.id&&(S57.b||[]).length>0; }catch(e){} try{ free=+NA.freeSpace(); }catch(e){}
+  if(free>=0&&free<f.size+100*1048576) return toast('Không đủ bộ nhớ: cần '+drvSz(f.size)+', máy còn trống '+drvSz(free));
+  actSheet('Hải đồ S-57 Việt Nam',have?'Máy đã có bản mới nhất.':`Tải ${drvSz(f.size)}, tải xong xem được khi không có mạng.`,[['down',have?'Tải lại':(S57.b||[]).length?'Tải bản mới':'Tải về máy',()=>drvStart([{...f,force:1}],'hải đồ S-57')],have&&['eye','Xem vùng hải đồ',()=>zoomChart('s57')]]); }
 const s57Day=d=>d&&d.length===8?d.slice(6)+'/'+d.slice(4,6)+'/'+d.slice(0,4):'?';
-function s57Menu(c,i,n){ const own=S57.L.filter(x=>x.s==='u').length+S57.err.length; actSheet(c.name,`${c.cells} ô${own?', trong đó bạn thêm '+own:''} · ${drvSz(c.size)}`,[['layers','Danh sách ô, ngày phát hành',s57Cells],['eye','Xem vùng hải đồ',()=>zoomChart('s57')],i>0&&['up','Đưa lên trên',()=>moveChart('s57',1)],i<n-1&&['down','Đưa xuống dưới',()=>moveChart('s57',-1)],own&&['trash',`Xoá ${own} ô bạn đã thêm`,()=>confirmBox(`Xoá ${own} ô S-57 bạn đã thêm khỏi app?`,()=>{ NA.s57Delete('*'); s57Load(); closePanel(); }),'r']]); }
+function s57Menu(c,i,n){ const own=S57.L.filter(x=>x.s==='u').length+S57.err.length; actSheet(c.name,`${c.cells} ô${own?', trong đó bạn thêm '+own:''} · ${drvSz(c.size)}`,[['layers','Danh sách ô, ngày phát hành',s57Cells],['eye','Xem vùng hải đồ',()=>zoomChart('s57')],i>0&&['up','Đưa lên trên',()=>moveChart('s57',1)],i<n-1&&['down','Đưa xuống dưới',()=>moveChart('s57',-1)],S57.b.length&&['trash','Xoá bộ S-57 Việt Nam khỏi máy',()=>confirmBox('Xoá bộ S-57 Việt Nam khỏi máy? Muốn dùng lại thì tải từ kho.',()=>{ NA.s57Delete('pack'); S57.b=null; s57Load(); closePanel(); }),'r'],own&&['trash',`Xoá ${own} ô bạn đã thêm`,()=>confirmBox(`Xoá ${own} ô S-57 bạn đã thêm khỏi app?`,()=>{ NA.s57Delete('*'); s57Load(); closePanel(); }),'r']]); }
 function s57Cells(){ const y=new Date().getFullYear(), L=S57.L.slice().sort((a,b)=>a.b-b.b||(a.n<b.n?-1:1)); openPanel('Ô hải đồ S-57',`<p class="note" style="margin:0 2px 8px">Ngày là ngày phát hành của từng ô. Ô cũ có thể sai phao, đèn, độ sâu: hãy đối chiếu với hải đồ chính thức và thông báo hàng hải.</p>${S57.err.length?`<p class="note" style="color:#ffb74d">${S57.err.length} ô không đọc được: ${S57.err.slice(0,8).map(e=>esc(e[0])+(e[1]==='khoá'?' (S-63 mã hoá)':e[1]==='huỷ'?' (đã bị huỷ)':'')).join(', ')}</p>`:''}<div class="card-grp">${L.map(c=>{ const old=y-(+String(c.d).slice(0,4)||0)>=6; return `<div class="cg-row"><div class="lbl" onclick="s57Go(${jsa(c.n)})">${esc(c.n)}<small>1:${Number(c.sc).toLocaleString('vi-VN')} · <span${old?' style="color:#ffb74d"':''}>${s57Day(c.d)}</span>${c.up?' · cập nhật '+c.up:''}${c.miss?' · thiếu bản cập nhật':''}${c.s==='u'?' · bạn thêm':''}</small></div>${c.s==='u'?`<button class="icb" style="margin-right:-8px" aria-label="Xoá ô" onclick="s57Del(${jsa(c.n)})">${ic('trash')}</button>`:''}</div>`; }).join('')}</div>`,showLayers); }
 function s57Go(n){ const c=S57.L.find(c=>c.n===n); if(!c) return; closePanel(); fitBounds(s57LL(c.bb)); redraw(); }
 function s57Del(n){ confirmBox('Xoá ô '+n+' khỏi app?',()=>{ NA.s57Delete(n); s57Load().then(s57Cells); }); }
@@ -2545,14 +2550,14 @@ function chartMenu(id){ const l=orderedCharts().reverse(), i=l.findIndex(c=>c.id
 let drvCats=(store.load('drvcats')||{}).cats||[{key:'noidia',name:'Hải đồ nội địa'},{key:'dna',name:'Hải đồ Đông Nam Á'},{key:'chaua',name:'Hải đồ châu Á'},{key:'auphi',name:'Hải đồ Âu + Phi'}];
 let drvBusy=false;
 function drvCatsHtml(){ return drvCats.map(c=>`<button class="b" ${c.ready===false?'style="opacity:.5"':''} onclick="drvOpen(${jsa(c.key)})">${esc(c.name.replace(/^Hải đồ /,'').replace(/^./,x=>x.toUpperCase()))}</button>`).join(''); }
-async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{"vec":2}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
+async function drvLoadCats(){ try{ const r=await fetch(LIC_URL+'/charts',{method:'POST',body:'{"vec":3}'}); const j=await r.json(); if(j.cats){ drvCats=j.cats; store.save('drvcats',{cats:j.cats}); const e=$('drvcats'); if(e) e.innerHTML=drvCatsHtml(); } }catch(e){} }
 async function drvOpen(key){ if(trialOnly()) return buySheet(); if(drvBusy) return toast('Đang tải hải đồ…');
   const c=drvCats.find(x=>x.key===key)||{name:''}; if(c.ready===false) return toast(c.name+': chưa có hải đồ. Liên hệ Mr Công 0586 568 569.');
   if(!NA||!NA.driveDownload) return toast('Chỉ dùng được trong app');
   toast('Đang lấy danh sách '+c.name+'…');
   let j; try{ j=await (await fetch(LIC_URL+'/charts/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cat:key,id:licSt.id})})).json(); }
   catch(e){ return toast('Không kết nối được. Cần có mạng để tải hải đồ.'); }
-  if(j.error) return toast(j.error); const files=j.files||[]; if(!files.length) return toast(c.name+': chưa có tệp nào.');
+  if(j.error) return toast(j.error); const files=j.files||[]; if(!files.length) return toast(c.name+': chưa có tệp nào.'); if(key==='s57') return s57Ask(files[0]);
   let have={}; try{ have=JSON.parse(NA.driveState()||'{}'); }catch(e){}
   const safe=n=>n.replace(PC?/[\\/:*?"<>|]/g:/[^\p{L}\p{N}._ &()-]/gu,'_');
   let free=-1; try{ free=NA.freeSpace?+NA.freeSpace():-1; }catch(e){}

@@ -6,6 +6,7 @@ import json, os, re, shutil, struct, threading, zipfile
 NAME = re.compile(r"(?i)^([A-Z0-9_]{1,16})\.(\d{3})$")
 OK = re.compile(r"^[A-Z0-9_]{1,16}$")
 MAX = 64 << 20
+EMPTY = b'{"cells":[]}'
 
 
 def head(b):
@@ -31,24 +32,41 @@ def head(b):
 class Store:
     def __init__(self, root, pack):
         self.root, self.pack, self.lock = root, pack, threading.Lock()
-        self.cells, self.index = {}, b'{"cells":[]}'
+        self.index, self.cells = self.read_pack(pack) or (EMPTY, {})
+
+    @staticmethod
+    def read_pack(path):
+        """Mục lục bộ S-57 của kho: "HDS57" 1 0 0, độ dài mục lục, mục lục JSON, rồi các ô đã mã hoá. None nếu hỏng hoặc thiếu."""
         try:
-            with open(pack, "rb") as f:
+            with open(path, "rb") as f:
                 h = f.read(12)
-                if h[:8] == b"HDS57\x01\0\0":
-                    n = struct.unpack("<I", h[8:])[0]
-                    self.index = f.read(n)
-                    self.cells = {c["n"]: (12 + n + c["o"], c["z"]) for c in json.loads(self.index)["cells"]}
-        except (OSError, ValueError, KeyError):
-            pass
+                if h[:8] != b"HDS57\x01\0\0":
+                    return None
+                n = struct.unpack("<I", h[8:])[0]
+                idx = f.read(n)
+            cells = {c["n"]: (12 + n + c["o"], c["z"]) for c in json.loads(idx)["cells"]}
+            return (idx, cells) if cells and max(a + z for a, z in cells.values()) == os.path.getsize(path) else None
+        except (OSError, ValueError, KeyError, struct.error):
+            return None
+
+    def use_pack(self, part):
+        """Thay bộ đang dùng bằng tệp vừa tải."""
+        r = self.read_pack(part)
+        if not r:
+            return False
+        with self.lock:
+            os.replace(part, self.pack)
+            self.index, self.cells = r
+        return True
 
     def packed(self, name):
-        c = self.cells.get(name)
-        if not c:
-            return None
-        with open(self.pack, "rb") as f:
-            f.seek(c[0])
-            return f.read(c[1])
+        with self.lock:
+            c = self.cells.get(name)
+            if not c:
+                return None
+            with open(self.pack, "rb") as f:
+                f.seek(c[0])
+                return f.read(c[1])
 
     def own(self, name, ext):
         if not OK.match(name) or not re.match(r"^\d{3}$", ext):
@@ -71,6 +89,13 @@ class Store:
         return out
 
     def delete(self, name):
+        """ "*": mọi ô người dùng thêm; "pack": bộ tải từ kho; còn lại là tên một ô."""
+        if name == "pack":
+            with self.lock:
+                self.index, self.cells = EMPTY, {}
+                if os.path.exists(self.pack):
+                    os.remove(self.pack)
+            return
         for n in [c["n"] for c in self.list()] if name == "*" else [name]:
             if OK.match(n):
                 shutil.rmtree(os.path.join(self.root, n), ignore_errors=True)

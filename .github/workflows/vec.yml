@@ -21,7 +21,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -q cryptography==44.0.0
       - run: python -u tools/vec_lock.py
-  s57:          # đóng gói bộ S-57 đi kèm app: chỉ chạy khi lời ghi commit có [s57]
+  s57:          # đóng gói bộ S-57 rồi nạp vào kho: chỉ chạy khi lời ghi commit có [s57]
     if: github.repository == 'BiG-seaman/haidotiengviet' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[s57]')
     runs-on: ubuntu-latest
     timeout-minutes: 60

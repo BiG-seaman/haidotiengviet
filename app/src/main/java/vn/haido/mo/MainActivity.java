@@ -342,7 +342,7 @@ public class MainActivity extends Activity implements LocationListener {
             return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
         String[] p = path.split("/");
         if (p.length > 2 && "s57".equals(p[1])) {
-            byte[] d = "pack".equals(p[2]) ? s57Index() : p.length == 4 && "b".equals(p[2]) ? s57Packed(p[3]) : p.length == 5 && "u".equals(p[2]) ? s57().own(p[3], p[4]) : null;
+            byte[] d = "pack".equals(p[2]) ? s57().index() : p.length == 4 && "b".equals(p[2]) ? s57().packed(p[3]) : p.length == 5 && "u".equals(p[2]) ? s57().own(p[3], p[4]) : null;
             if (d == null) return null;
             Map<String, String> h = new HashMap<>();
             h.put("Cache-Control", "no-store");
@@ -360,40 +360,8 @@ public class MainActivity extends Activity implements LocationListener {
     // ---------- Hải đồ S-57 ----------
     S57Store s57Dir;
     S57Store s57() {
-        if (s57Dir == null) s57Dir = new S57Store(new File(chartDir(), "s57"));
+        if (s57Dir == null) s57Dir = new S57Store(new File(chartDir(), "s57"), new File(chartDir(), "s57vn.hdp"));      // ô người dùng thêm, và bộ Việt Nam tải từ kho
         return s57Dir;
-    }
-
-    // Bộ S-57 đi kèm bản cài (assets/s57.hdp, không nén trong APK nên đọc nhảy đoạn được): "HDS57" 1 0 0, độ dài mục lục, mục lục JSON, rồi các ô đã mã hoá
-    final Map<String, long[]> s57At = new HashMap<>();
-    byte[] s57Idx;
-
-    byte[] s57Read(long off, int n) throws Exception {
-        try (android.content.res.AssetFileDescriptor a = getAssets().openFd("s57.hdp"); FileInputStream in = new FileInputStream(a.getFileDescriptor())) {
-            java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(n).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            long p = a.getStartOffset() + off;
-            while (b.hasRemaining()) { int k = in.getChannel().read(b, p + b.position()); if (k <= 0) throw new java.io.EOFException(); }
-            return b.array();
-        }
-    }
-
-    synchronized byte[] s57Index() {
-        if (s57Idx == null) try {
-            byte[] h = s57Read(0, 12);
-            if (!new String(h, 0, 5, StandardCharsets.US_ASCII).equals("HDS57") || h[5] != 1) return null;
-            int n = java.nio.ByteBuffer.wrap(h, 8, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
-            byte[] d = s57Read(12, n);
-            JSONArray c = new JSONObject(new String(d, StandardCharsets.UTF_8)).getJSONArray("cells");
-            for (int i = 0; i < c.length(); i++) { JSONObject o = c.getJSONObject(i); s57At.put(o.getString("n"), new long[]{12L + n + o.getLong("o"), o.getLong("z")}); }
-            s57Idx = d;
-        } catch (Exception e) { return null; }
-        return s57Idx;
-    }
-
-    byte[] s57Packed(String name) throws Exception {
-        if (s57Index() == null) return null;
-        long[] a = s57At.get(name);
-        return a == null ? null : s57Read(a[0], (int) a[1]);
     }
 
     String nameOf(Uri u) {
@@ -1122,7 +1090,7 @@ public class MainActivity extends Activity implements LocationListener {
                 JSONObject f = a.getJSONObject(i);
                 String fid = f.getString("id");
                 String name = f.getString("name").replaceAll("[^\\p{L}\\p{N}._ &()-]", "_");
-                if (!name.matches("(?i).*\\.(mbtiles|kap|sqlitedb)$")) continue;
+                if (!name.matches("(?i).*\\.(mbtiles|kap|sqlitedb)$") && !name.equals("s57vn.hdp")) continue;
                 File out = new File(chartDir(), name);
                 if (f.optInt("force", 0) == 0 && out.exists() && fid.equals(driveMeta().optString(name))) { skip++; continue; }
                 long need = f.optLong("size", -1);
@@ -1184,6 +1152,12 @@ public class MainActivity extends Activity implements LocationListener {
                 }
                 if (dlCancel) return "Đã dừng";
                 if (size > 0 && part.length() < size) throw new Exception("mất kết nối");
+                if (name.equals("s57vn.hdp")) {      // bộ hải đồ S-57 của kho
+                    if (!s57().usePack(part)) { part.delete(); return "tệp không phải hải đồ hợp lệ"; }
+                    driveMetaPut(name, fid);
+                    js("window.onS57Pack&&onS57Pack()");
+                    return null;
+                }
                 // thay tệp cũ cùng tên (nếu đang mở thì đóng trước)
                 String cid = name.replaceAll(EXT_RE, "");
                 infos.remove(cid); closePool(cid);

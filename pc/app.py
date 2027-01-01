@@ -468,7 +468,7 @@ class Charts:
 
 
 CHARTS = None
-S57 = s57.Store(os.path.join(ROOT, "s57"), os.path.join(BASE, "basemap", "s57.hdp"))
+S57 = s57.Store(os.path.join(ROOT, "s57"), os.path.join(ROOT, "charts", "s57vn.hdp"))
 
 ONLINE = {"osm": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           "sea": "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"}
@@ -1044,6 +1044,14 @@ def drive_one(fid, name, out, idx, total, url="", hid=None):
                             EV.send("onDriveProgress", idx, total, name, done, size)
             if size > 0 and os.path.getsize(part) < size:
                 raise IOError("mất kết nối")
+            if name == "s57vn.hdp":            # bộ hải đồ S-57 của kho
+                if not S57.use_pack(part):
+                    os.remove(part)
+                    return "tệp không phải hải đồ hợp lệ"
+                m = drive_meta(); m[name] = fid
+                atomic_write(os.path.join(DRIVE_DIR, ".drive.json"), json.dumps(m, ensure_ascii=False).encode("utf-8"))
+                EV.send("onS57Pack")
+                return None
             cid = re.sub(r"(?i)\.(mbtiles|kap|sqlitedb)$", "", name)
             for k, v in list(CHARTS.items.items()):
                 if os.path.normcase(v["path"]) == os.path.normcase(out):
@@ -1078,7 +1086,7 @@ def drive_run(body):
             if DRIVE["cancel"]:
                 break
             name = re.sub(r'[\\/:*?"<>|]', "_", str(f.get("name", ""))).strip()
-            if not re.search(r"(?i)\.(mbtiles|kap|sqlitedb)$", name):
+            if not re.search(r"(?i)\.(mbtiles|kap|sqlitedb)$", name) and name != "s57vn.hdp":
                 continue
             out = os.path.join(DRIVE_DIR, name)
             if not f.get("force") and os.path.exists(out) and drive_meta().get(name) == f.get("id"):
@@ -1552,14 +1560,16 @@ def selftest(url):
         assert st.list()[0]["f"] == ["000"] and st.own("AA4TEST1", "000") == cell(3, 0), "s57 moi"
         st.delete("*")
         assert not st.list(), "s57 xoa"
-        pk = os.path.join(BASE, "basemap", "s57.hdp")
-        if os.path.exists(pk):                   # bản phát hành: bộ S-57 đi kèm phải đủ và đã mã hoá
-            cs = json.loads(get("/s57/pack").read())["cells"]
-            assert len(cs) > 100, "s57 pack"
-            for c in cs:
-                b = get("/s57/b/" + c["n"]).read()
-                assert b[:4] == b"HDV\x01" and len(b) == c["z"], "s57 " + c["n"]
-            out.append("S57 %d o" % len(cs))
+        import struct                            # bộ S-57 của kho: nhận, trả đúng từng ô, xoá; tệp hỏng thì giữ bản cũ
+        idx = json.dumps({"cells": [{"n": "AA4A", "o": 0, "z": 3}, {"n": "AA4B", "o": 3, "z": 4}]}).encode()
+        pk = os.path.join(tmp, "s57vn.hdp")
+        open(pk + ".part", "wb").write(b"HDS57\x01\0\0" + struct.pack("<I", len(idx)) + idx + b"abcdefg")
+        st = s57.Store(os.path.join(tmp, "s57"), pk)
+        assert not st.cells and st.use_pack(pk + ".part") and st.packed("AA4B") == b"defg" and st.packed("X") is None, "s57 pack"
+        open(pk + ".part", "wb").write(b"HDS57\x01\0\0" + struct.pack("<I", len(idx)) + idx + b"abc")
+        assert not st.use_pack(pk + ".part") and st.packed("AA4A") == b"abc", "s57 pack thieu"
+        st.delete("pack")
+        assert not st.cells and not os.path.exists(pk), "s57 pack xoa"
         import serial  # noqa: F401  (kiểm tra đã đóng gói pyserial)
         out.append("SELFTEST OK")
         code = 0
